@@ -6,7 +6,8 @@ official docs.
 
 You do not need to read this. Come here when something surprises you.
 
-Versions: `blockchain_module` 0.3.4, `logosctl` 0.3.2, checked on 19 November 2026.
+Versions: `blockchain_module` 0.4.0, `logosctl` 0.3.2, checked on 1 December 2026.
+Measurements dated before 30 November were taken on 0.3.2 or 0.3.4.
 
 ---
 
@@ -21,8 +22,13 @@ Versions: `blockchain_module` 0.3.4, `logosctl` 0.3.2, checked on 19 November 20
 | The node dies at once with `signal 4` | The CPU has no ADX, or the server hides it. [Details below](#adx-and-signal-4). |
 | `No suitable fusermount binary found` | FUSE is missing: `apt-get install -y fuse3`. |
 | The node stops itself and the log says `Initial Block Download failed: AllPeersFailed` | None of the four starting peers answered. Check that outgoing UDP is allowed. If the latest release notes list other peers, replace the list under `network: backend: initial_peers:` in `user_config.yaml` (and under `cryptarchia: network: bootstrap: ibd: peers:` if that exists too), then `systemctl restart logos-node`. Editing `peers.json` changes nothing after Step 9. |
+| `AllPeersFailed` after `Packing error: Serialization` from every starting peer | What my 0.3.4 and 0.3.7 starts got on 30 November, after the network moved to 0.4.0. [Update to 0.4.0](vps.md#updating-from-03x-to-040). |
+| `AllPeersFailed` after `Failed to request tip: unknown error` from every starting peer | The starting peers could not serve the chain. It happened to me on 30 November, hours after they moved to 0.4.0, and I do not know exactly why; the next day the same start worked. Try again later. |
+| `advertises the fork digests {ForkDigest(ea159c69...)}, which no era of this node's schedule has` | Harmless: that peer still runs a 0.4.0 release candidate, which had a different schedule. Your node ignores it. |
+| `The state at ./state/./db was written by an earlier release and is not used` | Normal on the first start of 0.4.0: it syncs again into `state/db-v2`. [Details](vps.md#updating-from-03x-to-040). |
+| Memory climbs steadily during the first sync | Normal: mine reached about 8 GB by the end of the 0.4.0 resync, most of it in swap. [Details below](#memory). |
 | Thousands of `ERROR` lines in the log | Mostly harmless. [Details below](#the-log-is-full-of-errors). |
-| The tip falls hours behind, and the log shows `BatchDeferredProofVerification(InvalidZkSignatures)` | A problem on 0.3.4 since mid November. It recovers by itself. [Details below](#falling-hours-behind). |
+| The tip falls hours behind, and the log shows `BatchDeferredProofVerification(InvalidZkSignatures)` | A problem of 0.3.4 in November, made much shorter from 0.3.7. [Details below](#falling-hours-behind). |
 | `proposed block` in the log, but no reward | The block lost a fork. [Details below](#blocks-that-never-make-it). |
 | Mining stopped by itself | It reached its target: `Every PoW auto-claim target reached its threshold; stopping mining`. |
 | `"is_mining": false` after a restart | Mining never survives a restart. Start it again once `Online`. |
@@ -30,7 +36,7 @@ Versions: `blockchain_module` 0.3.4, `logosctl` 0.3.2, checked on 19 November 20
 | `Process did not terminate gracefully, killing: blockchain_module` when stopping | Happened on both stops of my server node (9 and 14 November). It came back fine both times. |
 | `NTP resync moved backwards ... pausing until NTP catches up` | Harmless: the node's slot clock got one second ahead and waits. |
 | The node restarted by itself one morning, with no error | Ubuntu's automatic updates restarted it after a system library update (mine on 14 November). It comes back by itself. |
-| The disk is busy all the time | It writes about 16 MB/s around the clock. [Details below](#disk-writes). |
+| The disk is busy all the time | 0.3.x wrote about 16 MB/s around the clock; 0.4.0 writes far less. [Details below](#disk-writes). |
 | Memory far above the official 1 GB | Normal. [Details below](#memory). |
 | On WSL, the daemon crashed during a cold start | [Details below](#cold-start-crash-on-wsl). |
 | "File not found" for a file that exists (Windows) | [PowerShell quoting](#windows-powershell-quoting). |
@@ -47,8 +53,10 @@ A start goes through named phases, and the log prints each one:
    missed from peers. On a first sync this is the long part.
 3. **Prolonged bootstrap period** (`entering ProlongedBootstrapPeriod phase`). The height is
    at the tip, blocks arrive one at a time, and the state still says `Bootstrapping`. This
-   lasts **exactly one hour**: it is a setting
-   (`cryptarchia.service.bootstrap.prolonged_bootstrap_period: 1h`), not a problem.
+   lasts **one hour**: it is a setting
+   (`cryptarchia.service.bootstrap.prolonged_bootstrap_period: 1h`), not a problem. On my
+   0.4.0 resync it stretched to 2.5 hours, because the node was short of memory
+   ([below](#memory)).
 4. **Following** (`entering Following phase`, then `Chain is online. Starting block
    proposals.`). The state is now `Online`.
 
@@ -57,16 +65,20 @@ A start goes through named phases, and the log prints each one:
 state` and goes straight to `Online`: one to one and a half minutes on my server, three times
 out of three. After 45
 minutes off, mine went back into it; after two hours off, and after five days, it sat
-through the full hour again.
+through the full hour again. It seems to go by how far behind its newest block is, not only
+by how long it was off: on 1 December mine was off for one minute but 80 minutes behind, and
+sat through the hour again.
 
 My first sync, in October at 43,000 blocks: download in 11 minutes, `Online` 71 minutes after
-the start. After five days off: 16,700 blocks in 12 minutes, `Online` after 72 minutes.
+the start. After five days off: 16,700 blocks in 12 minutes, `Online` after 72 minutes. The
+0.4.0 resync on 1 December, 124,630 blocks: download in 66 minutes, `Online` after 3 hours 37
+minutes ([why so long](#memory)).
 
 **Avoid restarting during the very first sync.** The docs say it starts over; a test in the
 release work for 0.3.6 shows a 0.3.4 node with no final block yet replaying every block it
-has with full checks, about 22 minutes at today's height, with the API down. Either way,
-leave it alone until it is `Online` once. (The start script waits up to 40 minutes for the
-API for this reason.)
+has with full checks, with the API down: about 22 minutes at mid-November's height. Either
+way, leave it alone until it has been `Online` once. (The start script waits up to 40
+minutes for the API for this reason.)
 
 ---
 
@@ -134,8 +146,9 @@ daemon keeps its own log in `/var/lib/logos-node/.logosctl/logs/daemon.log`.
 
 ## Falling hours behind
 
-`Online` does not prove the node is keeping up. Since 17 November mine has fallen behind for
-hours at a time, then caught up by itself.
+`Online` does not prove the node is keeping up. From 17 November mine, on 0.3.4, fell behind
+for hours at a time, then caught up by itself. **From 0.3.7 the main cause is much milder**
+(see the end of this section); I keep the section because the check is still worth doing.
 
 The pattern: the node rejects a valid block of the main chain with
 
@@ -145,17 +158,36 @@ Failed to process block: BatchDeferredProofVerification(InvalidZkSignatures)
 
 puts it in its cache of rejected blocks, and then every block built on it fails with
 `ParentMissing` or `orphan block (or its parent) is in the rejected cache`. The worst episode
-kept it about 7 hours behind. On my node there were 0 to 7 such rejections a day, rising over
-the week; about half of the rejected blocks were on the main chain.
+kept it about 7 hours behind. On my node there were 0 to 14 such rejections a day between 13
+and 23 November, most of them from 18 to 21 November; about half of the rejected blocks were
+on the main chain.
 
-I found no upstream issue for it as of 19 November, and the fix list of the coming 0.3.6
-does not mention it. There is nothing to do on your side: the node recovered every time on
-its own. I have not tried a restart for it. Check the lag with the command in
+Check the lag with the command in
 [vps.md, Everyday commands](vps.md#everyday-commands), and count the rejections with:
 
 ```bash
 journalctl -u logos-node --since -1d | grep -c 'Failed to process block: BatchDeferredProofVerification'
 ```
+
+What happened next. I reported it
+([issue #4253](https://github.com/logos-blockchain/logos-blockchain/issues/4253)). On a
+developer's suggestion I turned the cache of rejected blocks off on 23 November, by adding
+this to `user_config.yaml` and restarting:
+
+```yaml
+cryptarchia:
+  network:
+    sync:
+      orphan:
+        max_rejected_cache_size: 0
+```
+
+The rejections went on, but the rejected blocks came back about 15 times faster: a median of
+90 seconds over the next six days, against 23 minutes before. 0.3.7 and later do the same by
+themselves: a block that fails this check no longer goes into the cache
+([PR #4239](https://github.com/logos-blockchain/logos-blockchain/pull/4239), picked into
+0.3.7 from [#4238](https://github.com/logos-blockchain/logos-blockchain/pull/4238)). So on
+0.4.0 the setting should not matter any more. I left it in my file, and 0.4.0 starts fine with it.
 
 ---
 
@@ -186,9 +218,12 @@ trillion units of stake. With 2 billion, the expected count is about 0.8 blocks 
 every four or five days. Mine proposed six in two weeks, so luck swings it a lot.
 
 **What a block pays.** Each proposed block gives a voucher that you claim with `leader_claim`.
-`wallet_get_claimable_vouchers` shows a `reward_amount` of about 15,000 on my node; the docs
-do not say what that field means, but if it is the reward per block, it is tiny next to
-mining.
+On 0.3.4, `wallet_get_claimable_vouchers` showed a `reward_amount` of about 15,000 on my node;
+the docs do not say what that field means, but if it is the reward per block, it was tiny
+next to mining. The era that starts on 7 December 2026 raises block rewards on purpose, "so
+that staking and running a Blend node pay more than mining"
+([PR #4309](https://github.com/logos-blockchain/logos-blockchain/pull/4309)). I have had no
+block reward on 0.4.0 yet.
 
 ---
 
@@ -214,8 +249,10 @@ Two upstream bugs may explain some of these, both fixed after 0.3.4:
   where newly mined notes start to count. For a node that stopped mining, that is the first
   two epochs after. Fixed by PR #4121.
 
-Both fixes are in **0.3.6**, which was being prepared on 19 November as an in-place update
-from 0.3.4. Until then there is nothing to change: leave the node running.
+Both fixes are in **0.3.6** (24 November) and later, so in 0.4.0 too. The 18 November loss
+came from a wrongly rejected block, which since 0.3.7 no longer stays rejected for hours
+([above](#falling-hours-behind)). I have had no proposal on 0.4.0 yet to see whether it
+helps.
 
 To see your proposals: `journalctl -u logos-node --since -7d | grep 'proposed block'`.
 
@@ -223,41 +260,77 @@ To see your proposals: `journalctl -u logos-node --since -7d | grep 'proposed bl
 
 ## Disk writes
 
-**The node writes about 1.4 TB a day to the disk, while its data stays around 2 GB.**
+**On 0.3.4 the node wrote about 1.4 TB a day to the disk, while its data stayed around 2 GB.**
 
-Measured on my server over five days: 16 MB/s on average, 8 MB/s in a quiet minute. On my
-Windows PC under WSL it was 8.6 MB/s, about 0.75 TB a day. The database's own statistics show
-why: the node rewrites values of several megabytes on the same keys about once per one-second
-slot, and the database's housekeeping (compaction) writes even more on top. It is the node's
-write pattern, not the machine.
+Measured on my server over five days in November: 16 MB/s on average, 8 MB/s in a quiet
+minute. On my Windows PC under WSL it was 8.6 MB/s, about 0.75 TB a day. Almost all of it was
+one value: the whole ledger state, 169 MB, rewritten after every block, plus the database's
+housekeeping (compaction) on top. It was the node's write pattern, not the machine.
+
+I reported it ([issue #4243](https://github.com/logos-blockchain/logos-blockchain/issues/4243)),
+and 0.4.0 carries the fix ([PR #4261](https://github.com/logos-blockchain/logos-blockchain/pull/4261)):
+it saves the full ledger once every 120 finalized blocks and only a small record in between.
+My first measurement on 0.4.0, four minutes on 1 December, was **25 KB/s, about 2 GB a day**:
+hundreds of times less. The node was still in `Bootstrapping`, so no full copy fell in that
+window; those come on top, and I have not measured a whole day yet.
 
 On a rented server that is the provider's disk. On your own PC it is not: a typical 1 TB
-consumer SSD is rated for about 600 TB written. At the rate I measured on my PC, a year uses
-almost half of that; at my server's rate, most of it.
+consumer SSD is rated for about 600 TB written. At the 0.3.4 rate I measured on my PC, a year
+uses almost half of that; at my server's rate, most of it.
 **That is why I moved my node off my PC after about a week,** and why the WSL guide is for a trial
-run.
+run. If the 0.4.0 figure holds over a whole day, this stops being a reason.
 
 Space itself is not a problem: `/var/lib/logos-node` was 2.2 GB on 19 November. About half a
-gigabyte of that is the database's text logs (`state/db/LOG*`). They grow about 30 MB a day,
-a new file starts at every restart, and the database never deletes the old ones. They are
-plain text: with the node stopped, `rm /var/lib/logos-node/state/db/LOG.old.*` frees the
-space.
+gigabyte of that was the database's text logs (`LOG*` in the database folder, which is
+`state/db-v2` since 0.4.0). They grew about 30 MB a day, a new file starts at every restart,
+and the database never deletes the old ones. They are plain text: with the node stopped,
+`rm /var/lib/logos-node/state/db-v2/LOG.old.*` frees the space. After the move to 0.4.0 the
+whole old `state/db` is dead weight too ([vps.md](vps.md#updating-from-03x-to-040)).
 
 ---
 
 ## Memory
 
-The docs say 1 GB. What I measured:
+The docs say 1 GB. That holds for nothing I have seen.
+
+**The first sync needs about 8 GB.** While the node is in `Bootstrapping` its final block
+(the LIB) stays put, and it keeps one copy of the ledger state in memory for every block
+since then. On a first sync that is every block since genesis. **Going `Online` does not
+give it back; a restart does**, because the node then rebuilds only its last 1,000 blocks.
+Upstream knows
+([issue #4113](https://github.com/logos-blockchain/logos-blockchain/issues/4113); a fix,
+[PR #4318](https://github.com/logos-blockchain/logos-blockchain/pull/4318), was still a
+draft on 1 December).
+
+My 0.4.0 resync on 1 December: memory grew by about 60 KB per block, steadily, from 0.2 GB
+at the start to about **7.9 GB** at block 124,630. My node is capped at 3 GB of RAM
+([below](#sharing-a-server-with-another-node)), so 5.2 GB of that went to swap; with less
+swap than that, it would have been killed near the end and replayed everything on restart.
+The download ran at 2,300 to 3,100 blocks a minute until about 1 GB had gone to swap, and
+1,100 to 2,100 a minute after that.
+
+The hour in `Bootstrapping` that follows ([above](#the-hour-in-bootstrapping)) went badly
+under the cap. The node kept all that memory and swapped constantly: about 15% of the time
+it was stalled waiting for memory, the API stopped answering most calls from 10 minutes in,
+and the hour stretched to 2.5 hours. It went `Online` at 15:36 UTC and forty minutes later
+still held 8.2 GB (2.7 GB in RAM, 5.5 GB in swap), about 80 minutes behind the chain. A
+restart at 16:16
+replayed 1,000 blocks in 24 seconds, the API answered after 65 seconds, and memory was down
+to **1.1 GB with nothing in swap**. Being that far behind, it had to sit through the hour
+once more.
+
+So: once your node says `Online` for the first time, restart it. A reboot does the same,
+which is why [vps.md Step 12](vps.md#step-12-wait-for-online) ends with one.
+
+The same happens after a long stop: a node that goes back to `Bootstrapping` grows by the
+same amount per block it has to catch up.
+
+Before 0.4.0, once synced:
 
 - **On WSL, no limit:** about 0.8 GB in the first minute, 3.7 to 3.8 GB once synced, about
   4 GB after two hours, back to about 1 GB after a restart, then slowly up again.
-- **On my server, held at 2.8 GB with a hard limit of 3 GB** (because it shares the machine,
-  [below](#sharing-a-server-with-another-node)): about 1.1 GB resident plus 0.5 GB in swap,
-  and never killed in two weeks.
-
-An open upstream issue (#4113) measures memory growing during the first sync, to about 6 GB
-for the whole chain; small machines were killed before reaching `Online`. That is why the
-guide asks for 4 GB plus swap.
+- **On my server, held at 2.8 GB with a hard limit of 3 GB:** about 1.1 GB resident plus
+  0.5 GB in swap, and never killed in two weeks.
 
 To check whether the system ever killed it, across all boots:
 
@@ -294,31 +367,51 @@ OOMScoreAdjust=500
 
 Above `MemoryHigh` the kernel drops the node's file cache and moves some of its memory to
 swap; `MemoryMax` is the hard limit. In two weeks mine sat at the 2.8 GB mark many times and
-never reached the hard limit.
+never reached the hard limit. During the 0.4.0 resync it sat there for the last 50 minutes
+of the download and pushed 5.2 GB into swap, while the other node kept about 4.4 GB of RAM
+free and never noticed. **Make sure the swap can take that**: I added a temporary 8 GB swap file for the
+resync ([how](vps.md#updating-from-03x-to-040)), because the swap the two nodes already
+shared had only 3.6 GB free.
 
 ---
 
 ## Updates
 
 `blockchain_module` updates are installed with `logosctl`, by version number and root hash
-([vps.md Step 15](vps.md#step-15-keep-it-updated)). The root hash pins the exact package,
-like a checksum. The official guide lists the current pair.
+([vps.md Step 15](vps.md#step-15-keep-it-updated)). The root hash identifies the exact
+package, like a checksum, but you have to check it yourself
+([below](#the-root-hash-is-not-checked)). The official guide lists the current pair.
 
 Things to know:
 
 - **Your files carry over.** When I went from 0.3.2 to 0.3.4, the new version rewrote
   `user_config.yaml` in its new, shorter format (8.6 KB down to 805 bytes, only the settings
   that differ from the defaults) and kept the old one as `user_config.yaml.0.3.2.bak`.
-  `keystore.yaml` was untouched.
+  `keystore.yaml` was untouched. 0.4.0 changed neither file on my node.
 - **A new genesis means an empty state.** 0.3.1 started a new chain; 0.3.2 and 0.3.4 continue
   it. When a release starts a new chain, stop the node, move `/var/lib/logos-node/state`
   aside, and start again. Your keys stay. The testnet can be reset at any time.
-- **0.3.6** was in preparation on 19 November (draft PR #4173): an in-place update from
-  0.3.4 with the same configuration and database, carrying the fixes for late and dropped
-  proposals. It skips 0.3.5, which is a separate network for internal testing.
-- **`logosctl` itself** has had no new release since 0.3.2 (6 October), so I have not
-  updated it yet. The natural way is to repeat [vps.md Step 6](vps.md#step-6-install-logosctl)
-  with the new version and its checksums, with the node stopped; I have not tested it.
+- **0.3.6 and 0.3.7** (24 and 25 November) were in-place updates of 0.3.4: same chain,
+  same configuration and database. 0.3.5 was a separate network for internal testing.
+- **0.4.0 is a hard fork** of the same chain: a new set of rules (an "era") starts at epoch
+  17, slot 5,100,000, on **7 December 2026 at 15:10 UTC**, and 0.3.x nodes stop following
+  there. It keeps the chain's history, so it is not a new genesis, but it stores it in a
+  new folder (`state/db-v2`) and syncs it all again on its first start. Keys, configuration
+  and tokens carry over; the old `state/db` is never read again and never deleted.
+  ([steps](vps.md#updating-from-03x-to-040))
+- **`logosctl` 0.4.0** came out on 1 December. The official guide still pairs
+  `blockchain_module` 0.4.0 with `logosctl` 0.3.2, which is what I run. The natural way to
+  update it is to repeat [vps.md Step 6](vps.md#step-6-install-logosctl) with the new
+  version and its checksums, with the node stopped; I have not tested it.
+
+### The root hash is not checked
+
+`logos package install` takes `--root-hash`, but `logosctl` 0.3.2 does not use it
+([issue #194](https://github.com/logos-co/logos-logoscore-cli/issues/194)): it installs
+whatever package the catalogue lists for that version, after checking the download against
+the catalogue. That is why [vps.md Step 8](vps.md#step-8-install-the-blockchain-module) reads
+the hash of what actually got installed from its `manifest.json` and compares it with the
+one in the official guide.
 
 ---
 
@@ -415,13 +508,16 @@ If your machine is wildly different from these, something is off.
 | | |
 |---|---|
 | `logosctl` download | 4 seconds, 106 MB |
-| `package install blockchain_module` | 2 to 3 minutes, silent; an update took 77 seconds |
-| First sync (October, 43,000 blocks) | Download 11 minutes, `Online` after 71 minutes |
+| `package install blockchain_module` | 2 to 3 minutes, silent; updates took 77 seconds (0.3.4) and 15 seconds (0.4.0) |
+| First sync (October, 43,000 blocks, 0.3.2) | Download 11 minutes, `Online` after 71 minutes |
+| Resync from genesis (1 December, 124,630 blocks, 0.4.0) | Download 66 minutes, `Online` after 3 hours 37 minutes under a 3 GB memory cap |
+| Restart after that first `Online` | 1,000 blocks replayed in 24 seconds, API back in 65 seconds, memory from 8.2 GB to 1.1 GB |
+| Memory during that resync | About 60 KB per block, 7.9 GB at the end (2.7 GB RAM plus 5.2 GB swap under a 3 GB cap) |
 | Catch-up after five days off | 16,700 blocks in 12 minutes, `Online` after 72 minutes |
 | Restart after less than 20 minutes off | `Online` in 53 to 92 seconds |
 | Reboot of the server to `Online` | 89 seconds |
 | Peers | 140 within a minute behind a home router with nothing forwarded; 150 to 200 on a server |
-| Memory | 3.7 to 4 GB once synced with no limit; 1.1 GB plus 0.5 GB swap when held at 2.8 GB |
+| Memory once synced (0.3.x) | 3.7 to 4 GB with no limit; 1.1 GB plus 0.5 GB swap when held at 2.8 GB |
 | CPU, not mining | 0.3 to 0.45 of one core on average; up to about 1.5 cores for hours after some of its own proposals (cause unknown) |
 | CPU, mining with the default one thread | 1.5 to 1.8 cores |
 | Mining | One claim every minute or so, 1.87 million each; 2 billion in about 16 hours |
@@ -430,7 +526,7 @@ If your machine is wildly different from these, something is off.
 | First own proposal | 5 November, 8 days after the first tokens were mined |
 | Own proposals that stayed on the chain | 0 of 6 (5 to 19 November, 0.3.4) |
 | Disk space | 0.5 GB just synced (October), 2.2 GB in all on 19 November |
-| Disk writes | 0.75 TB/day on my PC, 1.4 TB/day on my server |
+| Disk writes | 0.75 TB/day on my PC, 1.4 TB/day on my server (0.3.4); about 2 GB/day in a first 4-minute sample on 0.4.0 |
 | Node log | 10 hourly files kept, about 3 MB; daemon log about 85 MB |
 
 ---
@@ -447,18 +543,19 @@ something I added or changed, with the reason.
 | 2 | Open only `3000/udp`, and never 8080 | The other ports belong to the modules I skip. The API has no password. |
 | 3 | Harden SSH, and verify with `sshd -T` | Ubuntu's default config silently overrides hardening put in the wrong file. |
 | 4 | Check ADX and the system library before installing | The failure otherwise shows up at the very end, as a crash with `signal 4`. |
-| 5 | Ask for 4 GB of RAM plus swap, not 1 GB | Mine used up to about 4 GB, and an upstream issue measures more during the first sync. |
+| 5 | Ask for 4 GB of RAM plus 8 GB of swap, not 1 GB | Mine used up to about 4 GB once synced, and about 8 GB during its first sync on 0.4.0. |
 | 6 | Add the `logos` shortcut command | Every command must run as the `logos` user from `/var/lib/logos-node`, or the chain data lands in the wrong folder. |
 | 7 | Explicit key backup step before mining | The docs say to keep the files private, not to back them up. |
 | 8 | Provide the start script and run under systemd from the start | The docs describe the script but do not provide one. Without it, the module is not started again after a restart. |
 | 9 | Check the state with the HTTP API, not repeated `logosctl call` | Calls made while the node is busy time out, and on my first install a few in a row crashed the daemon. |
-| 10 | Update with the node stopped | That is how I updated; the docs assume a running daemon and give no steps beyond 0.3.2 to 0.3.4. |
+| 10 | Update with the node stopped | That is how I updated, including to 0.4.0; the docs update with the daemon running. |
 | 11 | Say that an epoch is about 3.5 days, so new stake counts after up to a week | The release notes say about 3.5 hours, the glossary 7.5 days. A node that proposes nothing for days looks broken when it is not. |
-| 12 | Warn about the disk writes | About 1.4 TB a day. No official page mentions it, and it wears out a home SSD. |
+| 12 | Warn about the disk writes | About 1.4 TB a day up to 0.3.x, mentioned on no official page, enough to wear out a home SSD. 0.4.0 writes far less. |
 | 13 | Explain the orphaned proposals and the hours of lag | Both happen to a healthy node on 0.3.4 and look like your fault. |
 | 14 | Compare the newest block's slot with the clock | `Online` is reported by a node that is hours behind. |
 | 15 | No faucet | It is not in the docs any more, an open issue (#4118) reports it failing, and mining is the intended way since testnet v0.3. |
 | 16 | Show how to share a server with another node | Port 8080 is a common default, and a node with no memory limit can push the other one out. |
+| 17 | Check the installed package's root hash in its `manifest.json` | `logosctl` 0.3.2 ignores `--root-hash` ([why](#the-root-hash-is-not-checked)). |
 
 ---
 

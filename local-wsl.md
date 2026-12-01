@@ -8,15 +8,16 @@ to try Logos. **Read Step 0 before deciding to leave it running for months.**
 
 ## Step 0: Think about your SSD (1 minute)
 
-The node writes to the disk all day: on my PC, **8.6 MB/s, about 0.75 TB a day**, while its
-data stayed under 2 GB. A typical 1 TB consumer SSD is rated for about 600 TB written, so a
-year of this uses almost half of its rated life.
-([details](reference.md#disk-writes))
+Up to 0.3.x the node wrote to the disk all day: on my PC, **8.6 MB/s, about 0.75 TB a day**,
+while its data stayed under 2 GB. A typical 1 TB consumer SSD is rated for about 600 TB
+written, so a year of that used almost half of its rated life. **0.4.0 fixes the cause:** my
+first measurement, a few minutes on my server, was about 2 GB a day. I have not run 0.4.0 on
+WSL. ([details](reference.md#disk-writes))
 
 | Plan | Verdict |
 |---|---|
 | **Try it for a few days** | Fine. This guide is for you. |
-| **Leave it on for months** | Use a rented server → [vps.md](vps.md). That is what I did. |
+| **Leave it on for months** | Use a rented server → [vps.md](vps.md). That is what I did, when the disk writes were still a problem. |
 
 Two more things to know:
 
@@ -63,11 +64,14 @@ free -h
 ```
 
 **You should see:** `systemd`, then `adx`, then a line ending in `2.39`, then a `Mem` total
-of at least 6 GB.
+and a `Swap` total that add up to at least 10 GB.
 
 The 24.04 image already has systemd turned on, so there is nothing to edit. WSL gets half of
-your PC's memory by default; the node used up to about 4 GB on mine, so a 16 GB PC is fine
-without changing anything. **No `adx`? Stop:** the node will crash. ([why](reference.md#adx-and-signal-4))
+your PC's memory by default, plus a swap file of a quarter of it. The node used up to about
+4 GB on mine once synced, but on 0.4.0 its first sync needs about 8 GB
+([why](reference.md#memory)), so a 16 GB PC is the minimum. **Less than 10 GB? Stop:** the
+first sync would be killed near the end. **No `adx`? Stop:** the node will crash.
+([why](reference.md#adx-and-signal-4))
 
 ---
 
@@ -145,6 +149,12 @@ then the network check, then the two `logos` commands. Then:
 
 **Never start it while the same keys run anywhere else**, for example on a server you moved
 it to.
+
+**Updating.** With the node stopped as above, run the install and check commands of
+[vps.md Step 15](vps.md#step-15-keep-it-updated) in the Ubuntu root shell, leaving out the
+two `systemctl` lines, then start it again as in Step 4. Coming from 0.3.x, read
+[Updating from 0.3.x to 0.4.0](vps.md#updating-from-03x-to-040) first: 0.4.0 syncs the
+whole chain again and needs the memory from Step 2. I updated on my server, not on WSL.
 
 ---
 

@@ -33,13 +33,15 @@ found 140 peers within a minute.
 
 - A 64-bit CPU with **2+ cores**. On Intel or AMD it must have **ADX** (any AMD Zen, Intel
   Broadwell or newer), and some cheap servers hide it
-- **4+ GB RAM** plus swap. The official minimum of 1 GB is not enough: mine used up to about
-  4 GB. A Windows PC needs 12+ GB, since WSL gets only half of it
-- **20+ GB on an SSD**. The data is small (about 2 GB), but the node writes about
-  **1.4 TB a day** to the disk ([why](reference.md#disk-writes))
+- **4+ GB RAM** plus 8 GB of swap. The official minimum of 1 GB is not enough: mine uses up
+  to about 4 GB once synced, and its first sync needs about **8 GB**
+  ([why](reference.md#memory)). A Windows PC needs 16+ GB, since WSL gets only half of it
+- **25+ GB on an SSD**. The data is small (a few GB) and the swap takes 8. Up to 0.3.x the
+  node also wrote about **1.4 TB a day** to the disk; 0.4.0 writes far less
+  ([why](reference.md#disk-writes))
 - **Ubuntu 24.04** or newer. Ubuntu 22.04 is too old
-- About two hours for the install and the first sync, then most of a day of mining for test
-  tokens
+- About two and a half hours for the install and the first sync, then most of a day of
+  mining for test tokens
 
 ---
 
