@@ -5,9 +5,9 @@ something else, check [reference.md](reference.md).
 
 **Everything from Step 2 onward runs on the server, logged in as `root`.**
 
-Versions in this guide: `blockchain_module` **0.4.0** and `logosctl` **0.3.2**, the pair the
-official guide uses on 1 December 2026. `logosctl` 0.4.0 came out the same day; I have not
-moved to it yet.
+Versions in this guide: `blockchain_module` **0.4.0** and `logosctl` **0.3.2**. The official
+guide moved to `logosctl` 0.4.0 on the evening of 1 December 2026; I have not moved to it
+yet ([what changes](reference.md#updates)).
 
 **0.4.0 is a hard fork.** Nodes still on 0.3.x stop following the testnet at
 **7 December 2026, 15:10 UTC**, and since the network moved to 0.4.0 on 30 November a 0.3.x
@@ -140,8 +140,8 @@ ufw status
 
 **You should see:** `22/tcp` and `3000/udp` allowed. **`8080` must not be there.**
 
-The official guide opens five more ports. They belong to the storage and messaging modules,
-which this guide does not run.
+The official guide opens three more ports, `9000/udp`, `30303/tcp` and `30303/udp`. They
+belong to the messaging module, which this guide does not run.
 
 ---
 
@@ -189,8 +189,8 @@ logosctl --version | head -1
 
 **You should see:** `logosctl version 0.3.2`
 
-The checksums are the ones in the official guide; the first one also matches the digest
-GitHub shows for the release file.
+The checksums are the ones the official guide gave for 0.3.2 until 1 December; the first one
+also matches the digest GitHub shows for the release file.
 
 > **ARM server?** I have only run x86_64. Download `logosctl-aarch64-linux.tar.gz` from the
 > same release instead and check it against
@@ -457,6 +457,11 @@ The first sync happens in two parts:
    and the state still says `Bootstrapping`. That hour is a fixed setting, not a problem.
    ([details](reference.md#the-hour-in-bootstrapping))
 
+**With only 4 GB of RAM, expect it to take longer.** Most of that 8 GB then sits in swap, as
+on my node, which I hold to 3 GB: there the hour stretched to 2.5 hours, `curl` printed
+nothing for long stretches, and the restart after `Online` cost one more hour. Leave it
+alone; it gets there. ([why](reference.md#memory))
+
 **Avoid restarting the node during this first sync.** Until it has been `Online` once, it
 has no final block, so a restart makes it replay every block it already has, with the API
 down, before going on. ([details](reference.md#the-hour-in-bootstrapping))
@@ -472,9 +477,11 @@ the memory the first sync took ([why](reference.md#memory)).
 systemctl reboot
 ```
 
-Wait two minutes, log back in, and run the first command again. On my server it was
-`Online` again 89 seconds after the reboot command, with no hour of bootstrapping, because it
-was off for less than 20 minutes.
+Wait two minutes, log back in, and run the first command again. It should say `Online`
+again: off for less than 20 minutes, the node skips the hour of bootstrapping. A later
+reboot of my server, on 0.4.0, was `Online` about 50 seconds after the command. The first
+restart after `Online` took one more hour, I think because my node had spent hours
+swapping, as above.
 
 ---
 
@@ -505,6 +512,21 @@ claim a minute, and the default target of **2,000,000,000** took about 16 hours 
 
 > **Mining does not survive a restart.** If the node restarts before the target is reached,
 > run `pow_start_mining` again once it is `Online`.
+
+0.4.0 can do that for you. Add this to `/var/lib/logos-node/user_config.yaml`, then restart
+it (`systemctl restart logos-node`; on WSL, stop and start it as in local-wsl.md Step 5):
+
+```yaml
+pow:
+  mining:
+    start_on_boot: true
+```
+
+If the file already has a `pow:` section, put the lower lines inside it, and if that
+already has `mining:`, add only the `start_on_boot` line there. From then on it starts
+mining each time it reaches `Online`
+([PR #3698](https://github.com/logos-blockchain/logos-blockchain/pull/3698)). I have not
+tried it.
 
 > **The figures above are from 0.3.4.** From the era change on 7 December 2026 each claim
 > pays about 19.2 million, ten times more, and the minimum difficulty goes up one step, from
@@ -603,6 +625,8 @@ grep -c PoWClaim /var/lib/logos-node/keystore.yaml
 
 **You should see:** a number above `0` (mine says `2`). **`0`? Stop:** 0.4.0 refuses to
 start without one ([issue #4319](https://github.com/logos-blockchain/logos-blockchain/issues/4319)).
+The issue says keys made before 0.3.2 can lack it. There is no official fix yet; the issue
+has a workaround from the operator who reported it, which I have not needed.
 
 **2.** Check the memory: the resync needs **about 8 GB** for the node alone, RAM plus swap.
 
@@ -613,7 +637,7 @@ free -g
 **You should see:** the `available` figure on the `Mem` line plus the `free` figure on the
 `Swap` line come to at least **10**. If you capped the node's memory
 ([as I did](reference.md#sharing-a-server-with-another-node)), only the cap counts on the
-`Mem` side: with `MemoryMax=3G` the `Swap` free alone must be at least **6**. Mine had 3, so
+`Mem` side: with `MemoryMax=3G` the `Swap` free alone must be at least **7**. Mine had 3, so
 I added a temporary swap file. It takes 8 GB of disk next to the old and the new chain data,
 so check the room first:
 
@@ -677,10 +701,11 @@ journalctl -u logos-node-bootstrap -f
 ```
 
 **You should see**, within a couple of minutes: `blockchain_module is up: state=...`. It
-replays only its last 1,000 blocks (24 seconds on mine) and memory drops to about 1 GB. If it
-had fallen more than 20 minutes behind, as mine had while swapping, it goes through one more
-hour of `Bootstrapping`; mine was `Online` again at 17:18 UTC, 5 hours 19 minutes after the
-first start.
+replays only its last 1,000 blocks (24 seconds on mine) and memory drops to about 1 GB. Mine
+still went through one more hour of `Bootstrapping`, I think because the hours of swapping
+had kept it from refreshing its state record every minute, so at the restart that record
+was more than 20 minutes old ([details](reference.md#the-hour-in-bootstrapping)). It was `Online` again at 17:18 UTC,
+5 hours 19 minutes after the first start.
 
 Then remove the temporary swap file, if you made one:
 

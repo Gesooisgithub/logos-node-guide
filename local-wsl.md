@@ -23,8 +23,9 @@ Two more things to know:
 
 - **No open ports needed.** Behind my router, with nothing forwarded, the node found 140
   peers within a minute.
-- **Switching the PC off costs nothing** except the blocks you miss. Off for more than 20
-  minutes, the node spends an hour in `Bootstrapping` when it comes back.
+- **Switching the PC off costs nothing** except the blocks you miss, once the node has been
+  `Online` once. Off for more than 20 minutes, the node spends an hour in `Bootstrapping`
+  when it comes back.
 
 ---
 
@@ -123,7 +124,11 @@ while the node replays its last blocks. That is normal: do not run it again. Wai
 and check with `curl -s 127.0.0.1:8080/cryptarchia/info`.
 
 Now **[vps.md Steps 12 and 13](vps.md#step-12-wait-for-online)**: wait for `Online`, then
-mine. Skip the reboot test in Step 12.
+mine. Skip the reboot test in Step 12. Instead, once it says `Online` for the first time and
+before you mine, stop it and start it again as in Step 5 below. That gives back the memory
+the first sync took ([why](reference.md#memory)). Then wait until
+`curl -s 127.0.0.1:8080/cryptarchia/info` says `Online` again before you mine: usually a
+minute or two, but mine once took another hour.
 
 ---
 
@@ -144,8 +149,9 @@ then the network check, then the two `logos` commands. Then:
 - **Off for less than 20 minutes:** `Online` again within one or two minutes.
 - **Off for longer:** an hour in `Bootstrapping` first.
   ([details](reference.md#the-hour-in-bootstrapping))
-- **Mining is always off after a start.** If it had not reached its target yet, run
-  `logos call blockchain_module pow_start_mining` again once `Online`.
+- **Mining is off after a start**, unless you set it to start by itself
+  ([vps.md Step 13](vps.md#step-13-get-test-tokens-by-mining)). If it had not reached its
+  target yet, run `logos call blockchain_module pow_start_mining` again once `Online`.
 
 **Never start it while the same keys run anywhere else**, for example on a server you moved
 it to.
@@ -154,7 +160,11 @@ it to.
 [vps.md Step 15](vps.md#step-15-keep-it-updated) in the Ubuntu root shell, leaving out the
 two `systemctl` lines, then start it again as in Step 4. Coming from 0.3.x, read
 [Updating from 0.3.x to 0.4.0](vps.md#updating-from-03x-to-040) first: 0.4.0 syncs the
-whole chain again and needs the memory from Step 2. I updated on my server, not on WSL.
+whole chain again and needs the memory from Step 2. That section's `systemctl` and
+`journalctl` lines are for a server: here, stop and start the node as in this step, and
+check the state with `curl -s 127.0.0.1:8080/cryptarchia/info` instead of `journalctl`.
+That includes the restart in its point 5, which gives back the memory. I updated on my
+server, not on WSL.
 
 ---
 

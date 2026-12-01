@@ -16,12 +16,12 @@ Measurements dated before 30 November were taken on 0.3.2 or 0.3.4.
 | What you see | What it means |
 |---|---|
 | `Bootstrapping` for an hour with the height already at the tip | Normal. [Details below](#the-hour-in-bootstrapping). |
-| Back in `Bootstrapping` for an hour after a restart | It was off for more than 20 minutes. Shorter stops skip it. |
-| `RPC call failed` just after a start | Normal for a short while: the node replays its last 1,000 blocks first. The docs say it can take 10 minutes or more; on my server it took under 30 seconds. |
+| Back in `Bootstrapping` for an hour after a restart | It was off for more than 20 minutes. Shorter stops usually skip it; mine once did not, after hours of heavy swapping. [Details below](#the-hour-in-bootstrapping). |
+| `RPC call failed` just after a start | Normal for a short while: the node replays its last 1,000 blocks first. The docs say it can take 10 minutes or more; on my server the replay took under 30 seconds, and the API answered again about a minute after the restart. |
 | `pow_status` never returns, then every call fails | It was called before `Online`. [Details below](#pow_status-hangs-and-everything-after-fails). |
 | The node dies at once with `signal 4` | The CPU has no ADX, or the server hides it. [Details below](#adx-and-signal-4). |
 | `No suitable fusermount binary found` | FUSE is missing: `apt-get install -y fuse3`. |
-| The node stops itself and the log says `Initial Block Download failed: AllPeersFailed` | None of the four starting peers answered. Check that outgoing UDP is allowed. If the latest release notes list other peers, replace the list under `network: backend: initial_peers:` in `user_config.yaml` (and under `cryptarchia: network: bootstrap: ibd: peers:` if that exists too), then `systemctl restart logos-node`. Editing `peers.json` changes nothing after Step 9. |
+| The node stops itself and the log says `Initial Block Download failed: AllPeersFailed` | None of the four starting peers answered. Check that outgoing UDP is allowed. If the latest release notes list other peers, replace the list under `network: backend: initial_peers:` in `user_config.yaml` (and under `cryptarchia: network: bootstrap: ibd: peers:` if that exists too), then restart it (`systemctl restart logos-node`; on WSL, stop and start it as in local-wsl.md Step 5). Editing `peers.json` changes nothing after vps.md Step 9. |
 | `AllPeersFailed` after `Packing error: Serialization` from every starting peer | What my 0.3.4 and 0.3.7 starts got on 30 November, after the network moved to 0.4.0. [Update to 0.4.0](vps.md#updating-from-03x-to-040). |
 | `AllPeersFailed` after `Failed to request tip: unknown error` from every starting peer | The starting peers could not serve the chain. It happened to me on 30 November, hours after they moved to 0.4.0, and I do not know exactly why; the next day the same start worked. Try again later. |
 | `advertises the fork digests {ForkDigest(ea159c69...)}, which no era of this node's schedule has` | Harmless: that peer still runs a 0.4.0 release candidate, which had a different schedule. Your node ignores it. |
@@ -31,9 +31,10 @@ Measurements dated before 30 November were taken on 0.3.2 or 0.3.4.
 | The tip falls hours behind, and the log shows `BatchDeferredProofVerification(InvalidZkSignatures)` | A problem of 0.3.4 in November, made much shorter from 0.3.7. [Details below](#falling-hours-behind). |
 | `proposed block` in the log, but no reward | The block lost a fork. [Details below](#blocks-that-never-make-it). |
 | Mining stopped by itself | It reached its target: `Every PoW auto-claim target reached its threshold; stopping mining`. |
-| `"is_mining": false` after a restart | Mining never survives a restart. Start it again once `Online`. |
+| `"is_mining": false` after a restart | Mining stops at every restart unless `start_on_boot` is set ([vps.md Step 13](vps.md#step-13-get-test-tokens-by-mining)). Start it again once `Online`. |
 | `wallet_get_claimable_vouchers` stays empty for days | Normal: your stake needs up to two epochs, about a week, to count. [Details below](#epochs-and-your-first-block). |
-| `Process did not terminate gracefully, killing: blockchain_module` when stopping | Happened on both stops of my server node (9 and 14 November). It came back fine both times. |
+| `leader_claim` gives a transaction hash, but the balance does not grow | After the 0.4.0 resync, `wallet_get_claimable_vouchers` can also list vouchers you already claimed on 0.3.x ([issue #4308](https://github.com/logos-blockchain/logos-blockchain/issues/4308)). Those claims never land. Only vouchers you have not claimed yet pay. |
+| `Process did not terminate gracefully, killing: blockchain_module` when stopping | It happened every time I checked on my server: 9 and 14 November, and 1 December on `blockchain_module` 0.4.0. It came back fine each time. `logosctl` 0.3.2 gives the module 5 seconds to stop before it kills it; `logosctl` 0.4.0 gives it 12 ([PR #196](https://github.com/logos-co/logos-logoscore-cli/pull/196)). I have not run `logosctl` 0.4.0 yet. |
 | `NTP resync moved backwards ... pausing until NTP catches up` | Harmless: the node's slot clock got one second ahead and waits. |
 | The node restarted by itself one morning, with no error | Ubuntu's automatic updates restarted it after a system library update (mine on 14 November). It comes back by itself. |
 | The disk is busy all the time | 0.3.x wrote about 16 MB/s around the clock; 0.4.0 writes far less. [Details below](#disk-writes). |
@@ -62,12 +63,15 @@ A start goes through named phases, and the log prints each one:
 
 **Phase 3 is skipped after a short stop.** A node that was off for less than 20 minutes
 (`offline_grace_period.grace_period: 20m`) logs `chain is already not in bootstrapping
-state` and goes straight to `Online`: one to one and a half minutes on my server, three times
-out of three. After 45
-minutes off, mine went back into it; after two hours off, and after five days, it sat
-through the full hour again. It seems to go by how far behind its newest block is, not only
-by how long it was off: on 1 December mine was off for one minute but 80 minutes behind, and
-sat through the hour again.
+state` and goes straight to `Online`: from under a minute to about one and a half minutes on
+my server, on 0.3.4 and on 0.4.0. After 45 minutes off, mine went back into it; after two
+hours off, and after five days, it sat through the full hour again.
+
+It goes by a record the node keeps of its own state and rewrites every minute: on 0.4.0, if
+that record is more than 20 minutes old at the start, or says `Bootstrapping`, the node
+bootstraps again. How far behind the chain it is plays no part. Once, on 1 December, mine
+was off for one minute and still sat through the hour again, I think because hours of heavy
+swapping had kept it from updating that record, so it was more than 20 minutes old.
 
 My first sync, in October at 43,000 blocks: download in 11 minutes, `Online` 71 minutes after
 the start. After five days off: 16,700 blocks in 12 minutes, `Online` after 72 minutes. The
@@ -185,8 +189,9 @@ cryptarchia:
 The rejections went on, but the rejected blocks came back about 15 times faster: a median of
 90 seconds over the next six days, against 23 minutes before. 0.3.7 and later do the same by
 themselves: a block that fails this check no longer goes into the cache
-([PR #4239](https://github.com/logos-blockchain/logos-blockchain/pull/4239), picked into
-0.3.7 from [#4238](https://github.com/logos-blockchain/logos-blockchain/pull/4238)). So on
+([#4238](https://github.com/logos-blockchain/logos-blockchain/pull/4238) in 0.3.7, though
+GitHub still shows it as open, and
+[#4239](https://github.com/logos-blockchain/logos-blockchain/pull/4239) in 0.4.0). So on
 0.4.0 the setting should not matter any more. I left it in my file, and 0.4.0 starts fine with it.
 
 ---
@@ -198,7 +203,7 @@ sources disagree:
 
 | Source | Says |
 |---|---|
-| Release notes 0.3.4 | "Approximately 3.5h (two epochs) after you receive funds" |
+| Release notes 0.3.4 to 0.4.0 | "Approximately 3.5h (two epochs) after you receive funds" |
 | CLI guide | Tokens become eligible "after 3.5 hours" |
 | Docs glossary | An epoch is "about 7.5 days long" |
 | The testnet's own settings and the code | `security_param: 1000`, `slot_activation_coeff: 1/30`, epoch = 10 × 1000 × 30 = 300,000 slots |
@@ -218,9 +223,11 @@ trillion units of stake. With 2 billion, the expected count is about 0.8 blocks 
 every four or five days. Mine proposed six in two weeks, so luck swings it a lot.
 
 **What a block pays.** Each proposed block gives a voucher that you claim with `leader_claim`.
-On 0.3.4, `wallet_get_claimable_vouchers` showed a `reward_amount` of about 15,000 on my node;
-the docs do not say what that field means, but if it is the reward per block, it was tiny
-next to mining. The era that starts on 7 December 2026 raises block rewards on purpose, "so
+On 0.3.4, `wallet_get_claimable_vouchers` showed a `reward_amount` of about 15,000 on my node.
+The [API reference](https://docs.logos.co/blockchain/reference/blockchain-api-reference)
+says that is what one voucher pays at the current tip, and that the reward pool is split
+evenly over all unclaimed vouchers, so the figure moves as others claim. Next to mining it
+was tiny. The era that starts on 7 December 2026 raises block rewards on purpose, "so
 that staking and running a Blend node pay more than mining"
 ([PR #4309](https://github.com/logos-blockchain/logos-blockchain/pull/4309)). I have had no
 block reward on 0.4.0 yet.
@@ -269,7 +276,7 @@ housekeeping (compaction) on top. It was the node's write pattern, not the machi
 
 I reported it ([issue #4243](https://github.com/logos-blockchain/logos-blockchain/issues/4243)),
 and 0.4.0 carries the fix ([PR #4261](https://github.com/logos-blockchain/logos-blockchain/pull/4261)):
-it saves the full ledger once every 120 finalized blocks and only a small record in between.
+it saves the full ledger once every 120 finalised blocks and only a small record in between.
 My first measurement on 0.4.0, four minutes on 1 December, was **25 KB/s, about 2 GB a day**:
 hundreds of times less. The node was still in `Bootstrapping`, so no full copy fell in that
 window; those come on top, and I have not measured a whole day yet.
@@ -295,12 +302,17 @@ The docs say 1 GB. That holds for nothing I have seen.
 
 **The first sync needs about 8 GB.** While the node is in `Bootstrapping` its final block
 (the LIB) stays put, and it keeps one copy of the ledger state in memory for every block
-since then. On a first sync that is every block since genesis. **Going `Online` does not
-give it back; a restart does**, because the node then rebuilds only its last 1,000 blocks.
-Upstream knows
-([issue #4113](https://github.com/logos-blockchain/logos-blockchain/issues/4113); a fix,
-[PR #4318](https://github.com/logos-blockchain/logos-blockchain/pull/4318), was still a
-draft on 1 December).
+since then. On a first sync that is every block since genesis, so the 8 GB I measured at
+block 124,630 on 1 December grows by about 60 KB with every new block: roughly half a
+gigabyte to a gigabyte a week. **Going `Online` does not give it back; a restart does**,
+because the node then rebuilds only its last 1,000 blocks.
+
+Upstream knows ([issue #4113](https://github.com/logos-blockchain/logos-blockchain/issues/4113)).
+The fix, [PR #4318](https://github.com/logos-blockchain/logos-blockchain/pull/4318), was
+still a draft on 1 December, and so was its copy for a 0.4.1,
+[PR #4327](https://github.com/logos-blockchain/logos-blockchain/pull/4327). That PR says the
+same sync then stays under about 1.7 GB. Until a release has it, plan for 8 GB plus about
+1 GB for every week after 1 December.
 
 My 0.4.0 resync on 1 December: memory grew by about 60 KB per block, steadily, from 0.2 GB
 at the start to about **7.9 GB** at block 124,630. My node is capped at 3 GB of RAM
@@ -316,11 +328,13 @@ and the hour stretched to 2.5 hours. It went `Online` at 15:36 UTC and forty min
 still held 8.2 GB (2.7 GB in RAM, 5.5 GB in swap), about 80 minutes behind the chain. A
 restart at 16:16
 replayed 1,000 blocks in 24 seconds, the API answered after 65 seconds, and memory was down
-to **1.1 GB with nothing in swap**. Being that far behind, it had to sit through the hour
-once more.
+to **1.1 GB with nothing in swap**. It still had to sit through the hour once more, I
+think because the swapping had kept it from refreshing its state record
+([why](#the-hour-in-bootstrapping)).
 
 So: once your node says `Online` for the first time, restart it. A reboot does the same,
-which is why [vps.md Step 12](vps.md#step-12-wait-for-online) ends with one.
+which is why [vps.md Step 12](vps.md#step-12-wait-for-online) ends with one. After that
+restart mine held 1.1 to 1.3 GB for the hour I watched it.
 
 The same happens after a long stop: a node that goes back to `Bootstrapping` grows by the
 same amount per block it has to catch up.
@@ -399,15 +413,18 @@ Things to know:
   new folder (`state/db-v2`) and syncs it all again on its first start. Keys, configuration
   and tokens carry over; the old `state/db` is never read again and never deleted.
   ([steps](vps.md#updating-from-03x-to-040))
-- **`logosctl` 0.4.0** came out on 1 December. The official guide still pairs
-  `blockchain_module` 0.4.0 with `logosctl` 0.3.2, which is what I run. The natural way to
-  update it is to repeat [vps.md Step 6](vps.md#step-6-install-logosctl) with the new
-  version and its checksums, with the node stopped; I have not tested it.
+- **`logosctl` 0.4.0** came out on 1 December, and the official guide moved to it the same
+  evening. I still run 0.3.2. For this guide it changes little: the commands and the file
+  names are the same, the module gets 12 seconds to stop instead of 5, and `--root-hash` is
+  still not checked. To update, repeat [vps.md Step 6](vps.md#step-6-install-logosctl) with
+  `0.4.0` in the address and the checksums from the official guide, with the node stopped.
+  I have not tested it.
 
 ### The root hash is not checked
 
-`logos package install` takes `--root-hash`, but `logosctl` 0.3.2 does not use it
-([issue #194](https://github.com/logos-co/logos-logoscore-cli/issues/194)): it installs
+`logos package install` takes `--root-hash`, but `logosctl` does not use it, neither 0.3.2
+nor 0.4.0 ([issue #194](https://github.com/logos-co/logos-logoscore-cli/issues/194), still
+open): it installs
 whatever package the catalogue lists for that version, after checking the download against
 the catalogue. That is why [vps.md Step 8](vps.md#step-8-install-the-blockchain-module) reads
 the hash of what actually got installed from its `manifest.json` and compares it with the
@@ -448,7 +465,8 @@ new node simply syncs from scratch.
 Once, after the PC was switched off without stopping the node, the first start crashed the
 daemon. WSL's network was not ready, so the node could not reach its time server and hung in
 `Starting`; every `logosctl call` then waited exactly 20 seconds and failed, and after the
-third one the daemon died with a segmentation fault (`logosctl` 0.3.2).
+third one the daemon died with a segmentation fault (`logosctl` 0.3.2). Upstream knows
+([issue #186](https://github.com/logos-co/logos-logoscore-cli/issues/186)).
 
 Two habits avoid it: wait until the network works before starting the module
 (`getent hosts pool.ntp.org` answers), and check the state through the HTTP API rather than
@@ -514,18 +532,19 @@ If your machine is wildly different from these, something is off.
 | Restart after that first `Online` | 1,000 blocks replayed in 24 seconds, API back in 65 seconds, memory from 8.2 GB to 1.1 GB |
 | Memory during that resync | About 60 KB per block, 7.9 GB at the end (2.7 GB RAM plus 5.2 GB swap under a 3 GB cap) |
 | Catch-up after five days off | 16,700 blocks in 12 minutes, `Online` after 72 minutes |
-| Restart after less than 20 minutes off | `Online` in 53 to 92 seconds |
-| Reboot of the server to `Online` | 89 seconds |
+| Restart after less than 20 minutes off | `Online` in 53 to 95 seconds, except the restart after the 0.4.0 resync's first `Online` (row above), which went through the hour again |
+| Reboot of the server to `Online` | About 50 seconds from the reboot command (0.4.0, 1 December); 89 seconds on 0.3.4 |
 | Peers | 140 within a minute behind a home router with nothing forwarded; 150 to 200 on a server |
 | Memory once synced (0.3.x) | 3.7 to 4 GB with no limit; 1.1 GB plus 0.5 GB swap when held at 2.8 GB |
+| Memory once synced (0.4.0) | 1.1 to 1.3 GB in the first hour after the restart (1 December), under a 3 GB cap |
 | CPU, not mining | 0.3 to 0.45 of one core on average; up to about 1.5 cores for hours after some of its own proposals (cause unknown) |
 | CPU, mining with the default one thread | 1.5 to 1.8 cores |
-| Mining | One claim every minute or so, 1.87 million each; 2 billion in about 16 hours |
+| Mining | One claim every minute or so, 1.87 million each; 2 billion in about 16 hours (0.3.4; from 7 December each claim pays about 19.2 million) |
 | Blocks on the chain | 60 to 110 per hour (about 85 in mid November); 120 by design |
 | Epoch | 300,000 slots, about 3.5 days |
 | First own proposal | 5 November, 8 days after the first tokens were mined |
 | Own proposals that stayed on the chain | 0 of 6 (5 to 19 November, 0.3.4) |
-| Disk space | 0.5 GB just synced (October), 2.2 GB in all on 19 November |
+| Disk space | 0.5 GB just synced (October), 2.2 GB in all on 19 November; `state/db-v2` 1.2 GB right after the 0.4.0 resync (1 December) |
 | Disk writes | 0.75 TB/day on my PC, 1.4 TB/day on my server (0.3.4); about 2 GB/day in a first 4-minute sample on 0.4.0 |
 | Node log | 10 hourly files kept, about 3 MB; daemon log about 85 MB |
 
@@ -539,13 +558,13 @@ something I added or changed, with the reason.
 
 | # | What I do differently | Why |
 |---|---|---|
-| 1 | Run the blockchain module only | It is the part with a chain to follow and test tokens to mine. The other two need more open ports. |
+| 1 | Run the blockchain module only | It is the part with a chain to follow and test tokens to mine. The messaging module needs three more open ports. |
 | 2 | Open only `3000/udp`, and never 8080 | The other ports belong to the modules I skip. The API has no password. |
 | 3 | Harden SSH, and verify with `sshd -T` | Ubuntu's default config silently overrides hardening put in the wrong file. |
 | 4 | Check ADX and the system library before installing | The failure otherwise shows up at the very end, as a crash with `signal 4`. |
 | 5 | Ask for 4 GB of RAM plus 8 GB of swap, not 1 GB | Mine used up to about 4 GB once synced, and about 8 GB during its first sync on 0.4.0. |
 | 6 | Add the `logos` shortcut command | Every command must run as the `logos` user from `/var/lib/logos-node`, or the chain data lands in the wrong folder. |
-| 7 | Explicit key backup step before mining | The docs say to keep the files private, not to back them up. |
+| 7 | Explicit key backup step before mining | The command line guides say to keep the files private, not to back them up. Only the Basecamp guide has a backup step. |
 | 8 | Provide the start script and run under systemd from the start | The docs describe the script but do not provide one. Without it, the module is not started again after a restart. |
 | 9 | Check the state with the HTTP API, not repeated `logosctl call` | Calls made while the node is busy time out, and on my first install a few in a row crashed the daemon. |
 | 10 | Update with the node stopped | That is how I updated, including to 0.4.0; the docs update with the daemon running. |
@@ -556,6 +575,8 @@ something I added or changed, with the reason.
 | 15 | No faucet | It is not in the docs any more, an open issue (#4118) reports it failing, and mining is the intended way since testnet v0.3. |
 | 16 | Show how to share a server with another node | Port 8080 is a common default, and a node with no memory limit can push the other one out. |
 | 17 | Check the installed package's root hash in its `manifest.json` | `logosctl` 0.3.2 ignores `--root-hash` ([why](#the-root-hash-is-not-checked)). |
+| 18 | Change the starting peers in `user_config.yaml`, not in `peers.json` | For `AllPeersFailed` the docs say to check `peers.json` and restart, but only `generate_user_config` reads that file. The node reads its peers from `user_config.yaml`. |
+| 19 | Install `fuse3`, not the docs' `fuse libfuse2t64` | `fuse3` is enough on Ubuntu 24.04, which vps.md Step 5 requires anyway. It is what I run `logosctl` with, and what the official guide installed until 23 November. |
 
 ---
 
