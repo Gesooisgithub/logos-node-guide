@@ -34,16 +34,16 @@ found 140 peers within a minute.
 - A 64-bit CPU with **2+ cores**. On Intel or AMD it must have **ADX** (any AMD Zen, Intel
   Broadwell or newer), and some cheap servers hide it
 - **4+ GB RAM** plus 8 GB of swap. The official minimum of 1 GB is not enough: mine used up
-  to about 4 GB once synced on 0.3.x, and its first sync needs about **8 GB**, more as the
-  chain grows ([why](reference.md#memory)). A Windows PC needs 16+ GB, since WSL gets only
-  half of it
+  to about 4 GB once synced on 0.3.x, and its first sync on 0.4.0 needed about **8 GB**.
+  0.4.2 should need far less; I keep the swap as a margin ([why](reference.md#memory)). A
+  Windows PC needs 16+ GB, since WSL gets only half of it
 - **25+ GB on an SSD**. The data is small (a few GB) and the swap takes 8. Up to 0.3.x the
   node also wrote about **1.4 TB a day** to the disk; 0.4.0 writes far less
   ([why](reference.md#disk-writes))
 - **Ubuntu 24.04** or newer. Ubuntu 22.04 is too old
-- About two and a half hours for the install and the first sync. With only 4 GB of RAM it
-  takes longer: mine, held to 3 GB, took five hours with the restart
-- Then most of a day of mining for test tokens (on 0.3.4; from 7 December each claim pays
+- About two and a half hours for the install and the first sync. On 0.4.0, with only 4 GB of
+  RAM, it took longer: mine, held to 3 GB, took five hours with the restart
+- Then most of a day of mining for test tokens (on 0.3.4; since 7 December each claim pays
   about ten times more)
 
 ---

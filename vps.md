@@ -5,14 +5,13 @@ something else, check [reference.md](reference.md).
 
 **Everything from Step 2 onward runs on the server, logged in as `root`.**
 
-Versions in this guide: `blockchain_module` **0.4.0** and `logosctl` **0.3.2**. The official
-guide moved to `logosctl` 0.4.0 on the evening of 1 December 2026; I have not moved to it
-yet ([what changes](reference.md#updates)).
+Versions in this guide: `blockchain_module` **0.4.2** and `logosctl` **0.4.0**, both running
+on my server since 7 December 2026. The official guide still pins `blockchain_module` 0.4.0;
+0.4.2 follows the same chain and fixes the memory of the first sync
+([what changes](reference.md#updates)).
 
-**0.4.0 is a hard fork.** Nodes still on 0.3.x stop following the testnet at
-**7 December 2026, 15:10 UTC**, and since the network moved to 0.4.0 on 30 November a 0.3.x
-node that restarts can no longer sync. Already running 0.3.x? Go to
-[Step 15](#updating-from-03x-to-040).
+**The testnet moved to new rules (era 1) on 7 December 2026 at 15:10 UTC.** Nodes still on
+0.3.x no longer follow it. Still running 0.3.x? Go to [Step 15](#updating-from-03x).
 
 How I got here: I installed my node on a Windows PC, then moved it, keys and chain data
 included, to a server where it runs under systemd. These steps follow what runs on that
@@ -28,9 +27,9 @@ No commands. When ordering, make sure you get:
 - **2+ cores whose CPU has ADX.** Any AMD Zen or Intel Broadwell or newer has it, but some
   providers show a generic CPU model (`kvm64`, `qemu64`) that hides it, and then the node
   crashes on start. Step 5 checks it before you install anything
-- **4+ GB RAM**: the node uses 1 to 4 GB once synced, but its first sync needs about
-  **8 GB**, RAM and swap together, and Step 2 adds 8 GB of swap
-  ([why](reference.md#memory))
+- **4+ GB RAM**: the node uses 1 to 4 GB once synced. On 0.4.0 its first sync needed about
+  **8 GB**, RAM and swap together; 0.4.2 should need far less, but I have not synced from
+  scratch on it, so Step 2 still adds 8 GB of swap ([why](reference.md#memory))
 - **25+ GB on an SSD or NVMe disk.** The chain data is a few GB and the swap takes 8
   ([disk writes](reference.md#disk-writes))
 - **Ubuntu 24.04** (or newer). Not 22.04: its system library is too old for the node
@@ -56,8 +55,9 @@ apt-get update && apt-get upgrade -y && reboot
 
 Wait a minute, then log back in.
 
-Add 8 GB of swap. Without it, the system kills the node during its first sync, when it
-needs about 8 GB ([why](reference.md#memory)):
+Add 8 GB of swap. On 0.4.0 the first sync needed about 8 GB, and without swap the system
+would have killed the node. 0.4.2 should stay far below that, but I keep the swap as a
+margin ([why](reference.md#memory)):
 
 ```bash
 fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
@@ -167,13 +167,13 @@ ldd --version | head -1
 apt-get install -y curl jq tar fuse3
 mkdir -p /root/logosctl-download && cd /root/logosctl-download
 curl -fL -o logosctl-x86_64-linux.tar.gz \
-  https://github.com/logos-co/logos-logoscore-cli/releases/download/0.3.2/logosctl-x86_64-linux.tar.gz
+  https://github.com/logos-co/logos-logoscore-cli/releases/download/0.4.0/logosctl-x86_64-linux.tar.gz
 sha256sum --check <<'EOF'
-294fbcc6409a8851b7471582bdad2dbfaf681b5d1c67dfffec38ada925dc6762  logosctl-x86_64-linux.tar.gz
+3b466ff4053c0a5fb70d8a7c8dd4b435a6910fe6e5f6e5e9f7e3e14e224d4349  logosctl-x86_64-linux.tar.gz
 EOF
 tar -xzf logosctl-x86_64-linux.tar.gz
 sha256sum --check <<'EOF'
-dc2a7e67c7326dada2b9302fb15f9df2cacbe6de3b9db50502ad7831608ffd56  logosctl-x86_64.AppImage
+b76445c7677198c1f926ff6e5161b3ab665a12531ed2dd0d5f1c5bc660117de0  logosctl-x86_64.AppImage
 EOF
 ```
 
@@ -187,14 +187,14 @@ cd /root && rm -rf /root/logosctl-download
 logosctl --version | head -1
 ```
 
-**You should see:** `logosctl version 0.3.2`
+**You should see:** `logosctl version 0.4.0`
 
-The checksums are the ones the official guide gave for 0.3.2 until 1 December; the first one
-also matches the digest GitHub shows for the release file.
+The checksums are the ones in the official guide; the first one also matches the digest
+GitHub shows for the release file, and both matched my download on 7 December.
 
 > **ARM server?** I have only run x86_64. Download `logosctl-aarch64-linux.tar.gz` from the
 > same release instead and check it against
-> `e77ccd9c1a7e673c1a5533f2bcda03f84fd04e80f415ac414c378a897e5135fe` (GitHub's digest).
+> `d2d368390b951cc760347bfef5ad0ded280baec28cf164339c6c3c5cc714d254` (GitHub's digest).
 > List it with `tar -tzf` to get the AppImage's name. There is no published checksum for the
 > ARM AppImage itself, so skip the second check.
 
@@ -226,7 +226,7 @@ chmod 755 /usr/local/bin/logos
 logos --version | head -1
 ```
 
-**You should see:** `logosctl version 0.3.2`
+**You should see:** `logosctl version 0.4.0`
 
 From now on you type `logos status` instead of the long form.
 
@@ -239,8 +239,8 @@ printf '{}\n' | logos daemon config set -
 logos daemon start --detach
 logos catalog refresh
 logos package install blockchain_module \
-  --version 0.4.0 \
-  --root-hash 79bc35e8559ad430dfa78ae2c10520d89dafe4d9d89afb2bd191c76e2e0fe6ce \
+  --version 0.4.2 \
+  --root-hash 47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539 \
   --yes
 ```
 
@@ -251,12 +251,13 @@ logos package ls --type core
 jq -r .hashes.root /var/lib/logos-node/.logosctl/modules/blockchain_module/manifest.json
 ```
 
-**You should see:** a line `blockchain_module   0.4.0   core   user` among a few others,
-then `79bc35e8559ad430dfa78ae2c10520d89dafe4d9d89afb2bd191c76e2e0fe6ce`.
+**You should see:** a line `blockchain_module   0.4.2   core   user` among a few others,
+then `47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539`.
 
-**If the hash is anything else, stop.** `logosctl` 0.3.2 does not enforce
-`--root-hash`, so this check is the one that counts.
-([why](reference.md#the-root-hash-is-not-checked))
+**If the hash is anything else, stop.** `logosctl` does not enforce `--root-hash`, so this
+check is the one that counts. The official guide does not list 0.4.2 yet: the hash comes
+from the official module catalogue, where the package's checksum is the one the release
+manager posted ([where it comes from](reference.md#the-root-hash-is-not-checked)).
 
 **Leave the daemon running** for the next step.
 
@@ -265,8 +266,8 @@ then `79bc35e8559ad430dfa78ae2c10520d89dafe4d9d89afb2bd191c76e2e0fe6ce`.
 ## Step 9: Make your keys
 
 The node needs a list of peers to start from. These four are the ones in the
-[0.4.0 release notes](https://github.com/logos-blockchain/logos-blockchain/releases/tag/0.4.0),
-the same as for 0.3.x; if a newer release lists others, use those.
+[0.4.2 release notes](https://github.com/logos-blockchain/logos-blockchain/releases/tag/0.4.2),
+the same as for 0.3.x and 0.4.0; if a newer release lists others, use those.
 
 ```bash
 cat > /var/lib/logos-node/peers.json <<'EOF'
@@ -301,8 +302,8 @@ you change later.
 exists, and it never overwrites `keystore.yaml`. You only get new keys where `keystore.yaml`
 is missing, for example on a new machine: that is why Step 10 matters.
 
-(I made my keys on 0.3.2 and have run this step on 0.3.x only. My node reached 0.4.0 by
-updating, so on 0.4.0 this one step is the official guide's, not tested by me.)
+(I made my keys on 0.3.2 and have run this step on 0.3.x only. My node reached 0.4.x by
+updating, so on 0.4.x this one step is the official guide's, not tested by me.)
 
 ---
 
@@ -451,16 +452,17 @@ peer count well above zero within a minute.
 The first sync happens in two parts:
 
 1. **The download.** On 1 December, on 0.4.0, mine fetched all 124,630 blocks in
-   **66 minutes**. Memory climbs the whole time, to about 8 GB at the end, and stays there
-   until the node restarts ([why](reference.md#memory)).
+   **66 minutes**. Memory climbed the whole time, to about 8 GB at the end, and stayed there
+   until the node restarted. 0.4.2 keeps only recent states in memory and should stay far
+   lower; I have not synced from scratch on it ([why](reference.md#memory)).
 2. **Then one hour of waiting.** The height reaches the tip and moves one block at a time,
    and the state still says `Bootstrapping`. That hour is a fixed setting, not a problem.
    ([details](reference.md#the-hour-in-bootstrapping))
 
-**With only 4 GB of RAM, expect it to take longer.** Most of that 8 GB then sits in swap, as
+**On 0.4.0, with only 4 GB of RAM, it took longer.** Most of that 8 GB then sat in swap, as
 on my node, which I hold to 3 GB: there the hour stretched to 2.5 hours, `curl` printed
-nothing for long stretches, and the restart after `Online` cost one more hour. Leave it
-alone; it gets there. ([why](reference.md#memory))
+nothing for long stretches, and the restart after `Online` cost one more hour. If yours
+does that, leave it alone; it gets there. ([why](reference.md#memory))
 
 **Avoid restarting the node during this first sync.** Until it has been `Online` once, it
 has no final block, so a restart makes it replay every block it already has, with the API
@@ -470,8 +472,9 @@ Run the first command again after that hour.
 
 **You should see:** `"state": "Online"` and `"phase": "Following"`.
 
-Prove it survives a reboot. **Do not skip this one:** the reboot is also what gives back
-the memory the first sync took ([why](reference.md#memory)).
+Prove it survives a reboot. **Do not skip this one:** on 0.4.0 the reboot was also what
+gave back the memory the first sync took ([why](reference.md#memory)), and on any version
+it proves the node comes back by itself.
 
 ```bash
 systemctl reboot
@@ -513,7 +516,7 @@ claim a minute, and the default target of **2,000,000,000** took about 16 hours 
 > **Mining does not survive a restart.** If the node restarts before the target is reached,
 > run `pow_start_mining` again once it is `Online`.
 
-0.4.0 can do that for you. Add this to `/var/lib/logos-node/user_config.yaml`, then restart
+0.4.x can do that for you. Add this to `/var/lib/logos-node/user_config.yaml`, then restart
 it (`systemctl restart logos-node`; on WSL, stop and start it as in local-wsl.md Step 5):
 
 ```yaml
@@ -528,10 +531,10 @@ mining each time it reaches `Online`
 ([PR #3698](https://github.com/logos-blockchain/logos-blockchain/pull/3698)). I have not
 tried it.
 
-> **The figures above are from 0.3.4.** From the era change on 7 December 2026 each claim
-> pays about 19.2 million, ten times more, and the minimum difficulty goes up one step, from
-> 19 to 20 ([PR #4309](https://github.com/logos-blockchain/logos-blockchain/pull/4309)). I
-> have not mined on 0.4.0 yet.
+> **The figures above are from 0.3.4.** Since the era change on 7 December 2026 each claim
+> pays about 19.2 million, ten times more, and the minimum difficulty is one step higher,
+> 20 instead of 19 ([PR #4309](https://github.com/logos-blockchain/logos-blockchain/pull/4309)).
+> I have not mined on 0.4.x yet.
 
 ---
 
@@ -547,7 +550,8 @@ wrong for this testnet. ([details](reference.md#epochs-and-your-first-block))
 
 Even then, blocks are rare: with 2 billion units against the testnet's starting stake of
 about 25 trillion, the odds give about one block every four or five days. Mine proposed six
-in two weeks, so luck swings it a lot. Check for proposals and rewards with:
+in two weeks in November, and four in the five days from 3 to 7 December, so luck swings it
+a lot. Check for proposals and rewards with:
 
 ```bash
 journalctl -u logos-node --since -7d | grep -c 'proposed block'
@@ -557,19 +561,45 @@ logos call blockchain_module wallet_get_claimable_vouchers | jq -r .result.value
 **You should see:** a count (0 for the first days), then `"vouchers": []` until a block of
 yours has made it onto the chain.
 
-If `vouchers` is not empty, claim them. Each call claims one voucher, so run it once per
-voucher, a few seconds apart:
+If `vouchers` is not empty, claim them. Nothing claims them for you on 0.4.x: the automatic
+claiming in the `pow` settings is for mining rewards only.
+
+**First, put a little on your `LeaderFunding` key.** Each claim pays its fee from that key,
+and a new node has nothing there, so the claim fails with
+`Wallet does not have enough funds, available=0`. The official guide does not say so. Move
+1 million from your mining key; that pays for a few hundred claims:
+
+```bash
+K=/var/lib/logos-node/keystore.yaml
+POW=$(sed -n '/^public_keys:/,/^secret_keys:/s/^  PoWClaim: //p' $K)
+LF=$(sed -n '/^public_keys:/,/^secret_keys:/s/^  LeaderFunding: //p' $K)
+logos call blockchain_module wallet_transfer_funds $POW "json:[\"$POW\"]" $LF str:1000000 ""
+```
+
+**You should see:** `"success": true` and a transaction hash. The two `sed` lines read only
+the public half of the file. A minute later:
+
+```bash
+logos call blockchain_module wallet_get_notes $LF "" | jq -r .result.value | jq '[.notes[].value | tonumber] | add'
+```
+
+**You should see:** `1000000` (mine after 24 seconds). Then claim, once per voucher:
 
 ```bash
 logos call blockchain_module leader_claim
 ```
+
+**You should see:** `"success": true` and a transaction hash. Right after a claim, the next
+one can fail with the same `available=0`: the key's only note is tied up in the first claim
+until that is in a block. Wait a minute and run it again. My four took three minutes.
 
 `No claimable voucher found` means there is nothing to claim yet; try again later.
 
 > **On 0.3.4, proposed blocks rarely made it onto the chain.** My node proposed six between
 > 5 and 19 November and none of them stayed. Two bugs that may explain some of these are
 > fixed from 0.3.6, and the wrongly rejected blocks behind another loss are no longer kept
-> out for hours from 0.3.7, so 0.4.0 has both. I have no proposals on 0.4.0 to compare yet.
+> out for hours from 0.3.7. **On 0.4.0 all four of my proposals from 3 to 7 December are on
+> the chain**, and the four vouchers paid 53,787 in all, for about 18,700 in claim fees.
 > ([details](reference.md#blocks-that-never-make-it))
 
 ---
@@ -581,7 +611,9 @@ logos call blockchain_module leader_claim
 marked for internal devnet testing are not for this testnet.
 
 To update, take the new version number and its root hash from the install step of the
-[official guide](https://docs.logos.co/run-a-node), then:
+[official guide](https://docs.logos.co/run-a-node). When the guide lags behind the release,
+as it did for 0.4.2, see [where else to get the hash](reference.md#the-root-hash-is-not-checked).
+Then:
 
 ```bash
 systemctl stop logos-node
@@ -605,17 +637,29 @@ Once it answers again, `logos call blockchain_module version` prints the new ver
 
 **Never run `generate_user_config` again for an update.** The new version reads your
 existing files; 0.3.4 even rewrote mine into its new format and kept a `.bak` copy, while
-0.4.0 left mine as it was.
+0.4.0 and 0.4.2 left mine as they were.
 
 Then check it as in Step 12. If the update tells you to start from an empty state (a new
 genesis), see [reference.md](reference.md#updates).
 
-### Updating from 0.3.x to 0.4.0
+My update from 0.4.0 to 0.4.2 on 7 December followed exactly these lines: the install took
+28 seconds, and the node was `Online` and following the chain again **83 seconds after the
+stop**, without the hour of bootstrapping.
 
-This is how I moved my node on 1 December 2026. Keys, configuration and tokens carry over.
-The chain data does not: 0.4.0 keeps it in a new folder, `state/db-v2`, and **syncs the whole
-chain again from the start**, which needs a lot of memory for a while
-([why](reference.md#memory)).
+**To update `logosctl` too**, do it in the same stop: after `systemctl stop logos-node`,
+repeat [Step 6](#step-6-install-logosctl) with the new version and checksums from the
+official guide, then go on with `logos daemon start --detach` as above. Keep the old file
+first (`cp /usr/local/bin/logosctl /root/logosctl.old`) so you can put it back. That is how
+I moved from 0.3.2 to 0.4.0 in the same 83 seconds.
+
+### Updating from 0.3.x
+
+Since 7 December 2026, 15:10 UTC, a 0.3.x node no longer follows the testnet. This is how I
+moved my node to 0.4.0 on 1 December 2026; today install **0.4.2** instead, with the same
+steps. Keys, configuration and tokens carry over. The chain data does not: 0.4.x keeps it in
+a new folder, `state/db-v2`, and **syncs the whole chain again from the start**. On 0.4.0
+that needed a lot of memory for a while; 0.4.2 should need far less, but I did it on 0.4.0,
+so the memory checks below are what I needed then ([why](reference.md#memory)).
 
 **1.** Back up your two files as in Step 10, then check your keys include a mining key:
 
@@ -623,12 +667,13 @@ chain again from the start**, which needs a lot of memory for a while
 grep -c PoWClaim /var/lib/logos-node/keystore.yaml
 ```
 
-**You should see:** a number above `0` (mine says `2`). **`0`? Stop:** 0.4.0 refuses to
+**You should see:** a number above `0` (mine says `2`). **`0`? Stop:** 0.4.x refuses to
 start without one ([issue #4319](https://github.com/logos-blockchain/logos-blockchain/issues/4319)).
 The issue says keys made before 0.3.2 can lack it. There is no official fix yet; the issue
 has a workaround from the operator who reported it, which I have not needed.
 
-**2.** Check the memory: the resync needs **about 8 GB** for the node alone, RAM plus swap.
+**2.** Check the memory: on 0.4.0 the resync needed **about 8 GB** for the node alone, RAM
+plus swap.
 
 ```bash
 free -g
@@ -658,22 +703,22 @@ swapon --show
 the `swapon` line again if that happens before the node is `Online`). Point 5 below
 removes it.
 
-**3.** Stop the node and install 0.4.0:
+**3.** Stop the node and install 0.4.2:
 
 ```bash
 systemctl stop logos-node
 logos daemon start --detach
 logos catalog refresh
 logos package install blockchain_module \
-  --version 0.4.0 \
-  --root-hash 79bc35e8559ad430dfa78ae2c10520d89dafe4d9d89afb2bd191c76e2e0fe6ce \
+  --version 0.4.2 \
+  --root-hash 47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539 \
   --yes
 logos package ls --type core
 jq -r .hashes.root /var/lib/logos-node/.logosctl/modules/blockchain_module/manifest.json
 ```
 
-**You should see:** a line `blockchain_module   0.4.0   core   user`, then
-`79bc35e8559ad430dfa78ae2c10520d89dafe4d9d89afb2bd191c76e2e0fe6ce`. **If the hash is
+**You should see:** a line `blockchain_module   0.4.2   core   user`, then
+`47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539`. **If the hash is
 anything else, stop.** Otherwise hand the node back to systemd:
 
 ```bash
@@ -693,7 +738,8 @@ download took **66 minutes**, then the hour of waiting stretched to **2.5 hours*
 node held under a memory cap spends it swapping
 ([why](reference.md#memory)): `Online` 3 hours 37 minutes after the start.
 
-**5.** Once it is `Online`, restart it, so it gives back the memory the sync took:
+**5.** Once it is `Online`, restart it, so it gives back the memory the sync took (on 0.4.0
+this mattered; on 0.4.2 it is a cheap check that it comes back):
 
 ```bash
 systemctl restart logos-node
@@ -726,8 +772,8 @@ du -sh /var/lib/logos-node/state/*
 
 **You should see:** `db` (the old data, 2.8 GB on mine) and `db-v2` (the new one).
 
-0.4.0 never opens `db` again, and the only use of it would be going back to 0.3.x, which
-stops following the chain at the era change anyway. Delete it:
+0.4.x never opens `db` again, and the only use of it would be going back to 0.3.x, which no
+longer follows the chain. Delete it:
 
 ```bash
 rm -rf /var/lib/logos-node/state/db
