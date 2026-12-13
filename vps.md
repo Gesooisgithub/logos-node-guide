@@ -5,9 +5,10 @@ something else, check [reference.md](reference.md).
 
 **Everything from Step 2 onward runs on the server, logged in as `root`.**
 
-Versions in this guide: `blockchain_module` **0.4.2** and `logosctl` **0.4.0**, both running
-on my server since 7 December 2026. The official guide still pins `blockchain_module` 0.4.0;
-0.4.2 follows the same chain and fixes the memory of the first sync
+Versions in this guide: `blockchain_module` **0.4.3** and `logosctl` **0.4.0**, the same pair
+as the official guide, running on my server since 13 December 2026. 0.4.3 runs node release
+0.4.2, the same code as `blockchain_module` 0.4.2, rebuilt and published again with the Logos
+signature, so what this guide says about 0.4.2 holds for 0.4.3 too
 ([what changes](reference.md#updates)).
 
 **The testnet moved to new rules (era 1) on 7 December 2026 at 15:10 UTC.** Nodes still on
@@ -28,8 +29,8 @@ No commands. When ordering, make sure you get:
   providers show a generic CPU model (`kvm64`, `qemu64`) that hides it, and then the node
   crashes on start. Step 5 checks it before you install anything
 - **4+ GB RAM**: the node uses 1 to 4 GB once synced. On 0.4.0 its first sync needed about
-  **8 GB**, RAM and swap together; 0.4.2 should need far less, but I have not synced from
-  scratch on it, so Step 2 still adds 8 GB of swap ([why](reference.md#memory))
+  **8 GB**, RAM and swap together; 0.4.2 and later should need far less, but I have not
+  synced from scratch on them, so Step 2 still adds 8 GB of swap ([why](reference.md#memory))
 - **25+ GB on an SSD or NVMe disk.** The chain data is a few GB and the swap takes 8
   ([disk writes](reference.md#disk-writes))
 - **Ubuntu 24.04** (or newer). Not 22.04: its system library is too old for the node
@@ -56,8 +57,8 @@ apt-get update && apt-get upgrade -y && reboot
 Wait a minute, then log back in.
 
 Add 8 GB of swap. On 0.4.0 the first sync needed about 8 GB, and without swap the system
-would have killed the node. 0.4.2 should stay far below that, but I keep the swap as a
-margin ([why](reference.md#memory)):
+would have killed the node. 0.4.2 and later should stay far below that, but I keep the
+swap as a margin ([why](reference.md#memory)):
 
 ```bash
 fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
@@ -239,8 +240,8 @@ printf '{}\n' | logos daemon config set -
 logos daemon start --detach
 logos catalog refresh
 logos package install blockchain_module \
-  --version 0.4.2 \
-  --root-hash 47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539 \
+  --version 0.4.3 \
+  --root-hash e5f6c5a9181847cc4de806647e780f145e571f5d42df475d8fa0f371e4f08544 \
   --yes
 ```
 
@@ -251,13 +252,12 @@ logos package ls --type core
 jq -r .hashes.root /var/lib/logos-node/.logosctl/modules/blockchain_module/manifest.json
 ```
 
-**You should see:** a line `blockchain_module   0.4.2   core   user` among a few others,
-then `47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539`.
+**You should see:** a line `blockchain_module   0.4.3   core   user` among a few others,
+then `e5f6c5a9181847cc4de806647e780f145e571f5d42df475d8fa0f371e4f08544`.
 
 **If the hash is anything else, stop.** `logosctl` does not enforce `--root-hash`, so this
-check is the one that counts. The official guide does not list 0.4.2 yet: the hash comes
-from the official module catalogue, where the package's checksum is the one the release
-manager posted ([where it comes from](reference.md#the-root-hash-is-not-checked)).
+check is the one that counts. The hash is the one the official guide pins, and the official
+module catalogue lists the same ([why the check](reference.md#the-root-hash-is-not-checked)).
 
 **Leave the daemon running** for the next step.
 
@@ -266,8 +266,9 @@ manager posted ([where it comes from](reference.md#the-root-hash-is-not-checked)
 ## Step 9: Make your keys
 
 The node needs a list of peers to start from. These four are the ones in the
-[0.4.2 release notes](https://github.com/logos-blockchain/logos-blockchain/releases/tag/0.4.2),
-the same as for 0.3.x and 0.4.0; if a newer release lists others, use those.
+[release notes of node 0.4.2](https://github.com/logos-blockchain/logos-blockchain/releases/tag/0.4.2),
+the node release that 0.4.3 runs, the same as for 0.3.x and 0.4.0; if a newer release lists
+others, use those.
 
 ```bash
 cat > /var/lib/logos-node/peers.json <<'EOF'
@@ -453,8 +454,8 @@ The first sync happens in two parts:
 
 1. **The download.** On 1 December, on 0.4.0, mine fetched all 124,630 blocks in
    **66 minutes**. Memory climbed the whole time, to about 8 GB at the end, and stayed there
-   until the node restarted. 0.4.2 keeps only recent states in memory and should stay far
-   lower; I have not synced from scratch on it ([why](reference.md#memory)).
+   until the node restarted. From 0.4.2 on, the node keeps only recent states in memory and
+   should stay far lower; I have not synced from scratch on it ([why](reference.md#memory)).
 2. **Then one hour of waiting.** The height reaches the tip and moves one block at a time,
    and the state still says `Bootstrapping`. That hour is a fixed setting, not a problem.
    ([details](reference.md#the-hour-in-bootstrapping))
@@ -637,14 +638,15 @@ Once it answers again, `logos call blockchain_module version` prints the new ver
 
 **Never run `generate_user_config` again for an update.** The new version reads your
 existing files; 0.3.4 even rewrote mine into its new format and kept a `.bak` copy, while
-0.4.0 and 0.4.2 left mine as they were.
+0.4.0, 0.4.2 and 0.4.3 left mine as they were.
 
 Then check it as in Step 12. If the update tells you to start from an empty state (a new
 genesis), see [reference.md](reference.md#updates).
 
 My update from 0.4.0 to 0.4.2 on 7 December followed exactly these lines: the install took
 28 seconds, and the node was `Online` and following the chain again **83 seconds after the
-stop**, without the hour of bootstrapping.
+stop**, without the hour of bootstrapping. The update to 0.4.3 on 13 December took
+**145 seconds**, 87 of them installing.
 
 **To update `logosctl` too**, do it in the same stop: after `systemctl stop logos-node`,
 repeat [Step 6](#step-6-install-logosctl) with the new version and checksums from the
@@ -655,11 +657,11 @@ I moved from 0.3.2 to 0.4.0 in the same 83 seconds.
 ### Updating from 0.3.x
 
 Since 7 December 2026, 15:10 UTC, a 0.3.x node no longer follows the testnet. This is how I
-moved my node to 0.4.0 on 1 December 2026; today install **0.4.2** instead, with the same
+moved my node to 0.4.0 on 1 December 2026; today install **0.4.3** instead, with the same
 steps. Keys, configuration and tokens carry over. The chain data does not: 0.4.x keeps it in
 a new folder, `state/db-v2`, and **syncs the whole chain again from the start**. On 0.4.0
-that needed a lot of memory for a while; 0.4.2 should need far less, but I did it on 0.4.0,
-so the memory checks below are what I needed then ([why](reference.md#memory)).
+that needed a lot of memory for a while; 0.4.2 and later should need far less, but I did it
+on 0.4.0, so the memory checks below are what I needed then ([why](reference.md#memory)).
 
 **1.** Back up your two files as in Step 10, then check your keys include a mining key:
 
@@ -703,22 +705,22 @@ swapon --show
 the `swapon` line again if that happens before the node is `Online`). Point 5 below
 removes it.
 
-**3.** Stop the node and install 0.4.2:
+**3.** Stop the node and install 0.4.3:
 
 ```bash
 systemctl stop logos-node
 logos daemon start --detach
 logos catalog refresh
 logos package install blockchain_module \
-  --version 0.4.2 \
-  --root-hash 47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539 \
+  --version 0.4.3 \
+  --root-hash e5f6c5a9181847cc4de806647e780f145e571f5d42df475d8fa0f371e4f08544 \
   --yes
 logos package ls --type core
 jq -r .hashes.root /var/lib/logos-node/.logosctl/modules/blockchain_module/manifest.json
 ```
 
-**You should see:** a line `blockchain_module   0.4.2   core   user`, then
-`47725aa0782f093cce4b6736aa630f1178e228d39af776efca4ed5b19ac91539`. **If the hash is
+**You should see:** a line `blockchain_module   0.4.3   core   user`, then
+`e5f6c5a9181847cc4de806647e780f145e571f5d42df475d8fa0f371e4f08544`. **If the hash is
 anything else, stop.** Otherwise hand the node back to systemd:
 
 ```bash
@@ -739,7 +741,7 @@ node held under a memory cap spends it swapping
 ([why](reference.md#memory)): `Online` 3 hours 37 minutes after the start.
 
 **5.** Once it is `Online`, restart it, so it gives back the memory the sync took (on 0.4.0
-this mattered; on 0.4.2 it is a cheap check that it comes back):
+this mattered; from 0.4.2 on it is a cheap check that it comes back):
 
 ```bash
 systemctl restart logos-node

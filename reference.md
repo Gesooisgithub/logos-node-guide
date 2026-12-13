@@ -6,9 +6,9 @@ official docs.
 
 You do not need to read this. Come here when something surprises you.
 
-Versions: `blockchain_module` 0.4.2, `logosctl` 0.4.0, checked on 7 December 2026.
-Measurements dated before 30 November were taken on 0.3.2 or 0.3.4, those from 30 November
-to 7 December on 0.4.0.
+Versions: `blockchain_module` 0.4.3 (node release 0.4.2), `logosctl` 0.4.0, checked on
+13 December 2026. Measurements dated before 30 November were taken on 0.3.2 or 0.3.4, those
+from 30 November to 7 December on 0.4.0, and later ones on 0.4.2 or 0.4.3.
 
 ---
 
@@ -28,7 +28,7 @@ to 7 December on 0.4.0.
 | `advertises the fork digests {ForkDigest(ea159c69...)}, which no era of this node's schedule has` | Harmless: that peer still runs a 0.4.0 release candidate, which had a different schedule. Your node ignores it. Still a few an hour on 7 December. |
 | `Entered era 1: ...` and `Completed the transition into era 1` | Normal: the switch to the new rules at slot 5,100,000, 7 December 2026 at 15:10 UTC. Mine logged them at 15:10:00 and 15:10:30 and kept following the chain. |
 | `The state at ./state/./db was written by an earlier release and is not used` | Normal on the first start of 0.4.x after 0.3.x: it syncs again into `state/db-v2`. [Details](vps.md#updating-from-03x). |
-| Memory climbs steadily during the first sync | Normal on 0.4.0: mine reached about 8 GB by the end of its resync, most of it in swap. 0.4.2 keeps it bounded. [Details below](#memory). |
+| Memory climbs steadily during the first sync | Normal on 0.4.0: mine reached about 8 GB by the end of its resync, most of it in swap. 0.4.2 and later keep it bounded. [Details below](#memory). |
 | Thousands of `ERROR` lines in the log | Mostly harmless. [Details below](#the-log-is-full-of-errors). |
 | The tip falls hours behind, and the log shows `BatchDeferredProofVerification(InvalidZkSignatures)` | A problem of 0.3.4 in November, made much shorter from 0.3.7. [Details below](#falling-hours-behind). |
 | `proposed block` in the log, but no reward | The block lost a fork. [Details below](#blocks-that-never-make-it). |
@@ -67,9 +67,10 @@ A start goes through named phases, and the log prints each one:
 **Phase 3 is skipped after a short stop.** A node that was off for less than 20 minutes
 (`offline_grace_period.grace_period: 20m`) logs `chain is already not in bootstrapping
 state` and goes straight to `Online`: from under a minute to about one and a half minutes on
-my server, on 0.3.4, 0.4.0 and 0.4.2 (the update to 0.4.2 on 7 December: `Following` 30
-seconds after the start). After 45 minutes off, mine went back into it; after two hours off,
-and after five days, it sat through the full hour again.
+my server, on 0.3.4, 0.4.0, 0.4.2 and 0.4.3 (the update to 0.4.2 on 7 December: `Following`
+30 seconds after the start; to 0.4.3 on 13 December: 34 seconds). After 45 minutes off,
+mine went back into it; after two hours off, and after five days, it sat through the full
+hour again.
 
 It goes by a record the node keeps of its own state and rewrites every minute: on 0.4.x, if
 that record is more than 20 minutes old at the start, or says `Bootstrapping`, the node
@@ -327,7 +328,7 @@ bounds them on restart and across forks too
 An earlier pull request with the same fixes for the 0.4 line,
 [#4327](https://github.com/logos-blockchain/logos-blockchain/pull/4327), said the same sync
 then stays under about 1.7 GB. I updated an already synced node, so I have not seen a first sync on 0.4.2; that is
-why vps.md still adds 8 GB of swap, as a margin. Still on 0.4.0? Update to 0.4.2 before
+why vps.md still adds 8 GB of swap, as a margin. Still on 0.4.0? Update to 0.4.3 before
 anything makes it sync from scratch.
 
 My 0.4.0 resync on 1 December: memory grew by about 60 KB per block, steadily, from 0.2 GB
@@ -437,6 +438,13 @@ Things to know:
   the releases page. I updated on 7 December, 83 seconds offline
   ([how](vps.md#step-15-keep-it-updated)). Pre-releases marked for internal devnet testing,
   such as 0.5.0-rc.1 (7 December), run a separate network with other starting peers.
+- **0.4.3** (11 December) is 0.4.2 again: the same node release, with only the module's
+  version number changed
+  ([module #162](https://github.com/logos-blockchain/logos-blockchain-module/pull/162)).
+  It was rebuilt and published signed with the Logos key, because Basecamp 0.4.2 installs
+  only official modules signed with that key; 0.4.2 was unsigned. There is no node release
+  0.4.3. The official guide moved to it the same day. I updated on 13 December, 145 seconds
+  offline.
 - **`logosctl` 0.4.0** came out on 1 December, and the official guide moved to it the same
   evening. I moved on 7 December, in the same stop as the 0.4.2 update. For this guide it
   changes little: the commands, the file names and the session folder are the same, the
@@ -567,7 +575,7 @@ If your machine is wildly different from these, something is off.
 | | |
 |---|---|
 | `logosctl` download | 4 seconds, 106 MB (0.3.2); 114 MB (0.4.0) |
-| `package install blockchain_module` | 2 to 3 minutes, silent; updates took 77 seconds (0.3.4), 15 seconds (0.4.0) and 28 seconds (0.4.2) |
+| `package install blockchain_module` | 2 to 3 minutes, silent; updates took 77 seconds (0.3.4), 15 seconds (0.4.0), 28 seconds (0.4.2) and 87 seconds (0.4.3) |
 | First sync (October, 43,000 blocks, 0.3.2) | Download 11 minutes, `Online` after 71 minutes |
 | Resync from genesis (1 December, 124,630 blocks, 0.4.0) | Download 66 minutes, `Online` after 3 hours 37 minutes under a 3 GB memory cap |
 | Restart after that first `Online` | 1,000 blocks replayed in 24 seconds, API back in 65 seconds, memory from 8.2 GB to 1.1 GB |
@@ -575,6 +583,7 @@ If your machine is wildly different from these, something is off.
 | Catch-up after five days off | 16,700 blocks in 12 minutes, `Online` after 72 minutes |
 | Restart after less than 20 minutes off | `Online` in 53 to 95 seconds, except the restart after the 0.4.0 resync's first `Online` (row above), which went through the hour again |
 | Update 0.4.0 to 0.4.2, with `logosctl` 0.3.2 to 0.4.0 (7 December) | 83 seconds from the stop to `Following`: 1,000 blocks replayed in 9 seconds, no hour of bootstrapping |
+| Update 0.4.2 to 0.4.3 (13 December) | 145 seconds from the stop to `Following`, 87 of them installing: 1,000 blocks replayed in 5 seconds, no hour of bootstrapping |
 | Reboot of the server to `Online` | About 50 seconds from the reboot command (0.4.0, 1 December); 89 seconds on 0.3.4 |
 | Peers | 140 within a minute behind a home router with nothing forwarded; 150 to 200 on a server in November, 110 to 150 in December |
 | Memory once synced (0.3.x) | 3.7 to 4 GB with no limit; 1.1 GB plus 0.5 GB swap when held at 2.8 GB |
@@ -605,12 +614,12 @@ something I added or changed, with the reason.
 | 2 | Open only `3000/udp`, and never 8080 | The other ports belong to the modules I skip. The API has no password. |
 | 3 | Harden SSH, and verify with `sshd -T` | Ubuntu's default config silently overrides hardening put in the wrong file. |
 | 4 | Check ADX and the system library before installing | The failure otherwise shows up at the very end, as a crash with `signal 4`. |
-| 5 | Ask for 4 GB of RAM plus 8 GB of swap, not 1 GB | Mine used up to about 4 GB once synced, and about 8 GB during its first sync on 0.4.0. 0.4.2 should need less; the swap stays as a margin. |
+| 5 | Ask for 4 GB of RAM plus 8 GB of swap, not 1 GB | Mine used up to about 4 GB once synced, and about 8 GB during its first sync on 0.4.0. 0.4.2 and later should need less; the swap stays as a margin. |
 | 6 | Add the `logos` shortcut command | Every command must run as the `logos` user from `/var/lib/logos-node`, or the chain data lands in the wrong folder. |
 | 7 | Explicit key backup step before mining | The command line guides say to keep the files private, not to back them up. Only the Basecamp guide has a backup step. |
 | 8 | Provide the start script and run under systemd from the start | The docs describe the script but do not provide one. Without it, the module is not started again after a restart. |
 | 9 | Check the state with the HTTP API, not repeated `logosctl call` | Calls made while the node is busy time out, and on my first install a few in a row crashed the daemon. |
-| 10 | Update with the node stopped | That is how I updated, including to 0.4.0 and 0.4.2; the docs update with the daemon running. |
+| 10 | Update with the node stopped | That is how I updated, including to 0.4.0, 0.4.2 and 0.4.3; the docs update with the daemon running. |
 | 11 | Say that an epoch is about 3.5 days, so new stake counts after up to a week | The release notes say about 3.5 hours, the glossary 7.5 days. A node that proposes nothing for days looks broken when it is not. |
 | 12 | Warn about the disk writes | About 1.4 TB a day up to 0.3.x, mentioned on no official page, enough to wear out a home SSD. 0.4.0 writes far less. |
 | 13 | Explain the orphaned proposals and the hours of lag | Both happen to a healthy node on 0.3.4 and look like your fault. |
@@ -620,8 +629,7 @@ something I added or changed, with the reason.
 | 17 | Check the installed package's root hash in its `manifest.json` | `logosctl` ignores `--root-hash`, 0.3.2 and 0.4.0 alike ([why](#the-root-hash-is-not-checked)). |
 | 18 | Change the starting peers in `user_config.yaml`, not in `peers.json` | For `AllPeersFailed` the docs say to check `peers.json` and restart, but only `generate_user_config` reads that file. The node reads its peers from `user_config.yaml`. |
 | 19 | Install `fuse3`, not the docs' `fuse libfuse2t64` | `fuse3` is enough on Ubuntu 24.04, which vps.md Step 5 requires anyway. It is what I run `logosctl` with, and what the official guide installed until 23 November. |
-| 20 | Run `blockchain_module` 0.4.2 while the official guide still pins 0.4.0 | 0.4.2 is the latest release, follows the same chain, and bounds the memory of the first sync. The guide gives its root hash and where it comes from ([how](#the-root-hash-is-not-checked)). |
-| 21 | Fund the `LeaderFunding` key before claiming block rewards | The claim pays its fee from that key, which starts empty, and the docs do not say so: the claim just fails with `available=0`. |
+| 20 | Fund the `LeaderFunding` key before claiming block rewards | The claim pays its fee from that key, which starts empty, and the docs do not say so: the claim just fails with `available=0`. |
 
 ---
 

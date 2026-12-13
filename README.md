@@ -35,8 +35,8 @@ found 140 peers within a minute.
   Broadwell or newer), and some cheap servers hide it
 - **4+ GB RAM** plus 8 GB of swap. The official minimum of 1 GB is not enough: mine used up
   to about 4 GB once synced on 0.3.x, and its first sync on 0.4.0 needed about **8 GB**.
-  0.4.2 should need far less; I keep the swap as a margin ([why](reference.md#memory)). A
-  Windows PC needs 16+ GB, since WSL gets only half of it
+  0.4.2 and later should need far less; I keep the swap as a margin
+  ([why](reference.md#memory)). A Windows PC needs 16+ GB, since WSL gets only half of it
 - **25+ GB on an SSD**. The data is small (a few GB) and the swap takes 8. Up to 0.3.x the
   node also wrote about **1.4 TB a day** to the disk; 0.4.0 writes far less
   ([why](reference.md#disk-writes))

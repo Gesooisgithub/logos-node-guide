@@ -70,9 +70,9 @@ and a `Swap` total that add up to at least 10 GB.
 The 24.04 image already has systemd turned on, so there is nothing to edit. WSL gets half of
 your PC's memory by default, plus a swap file of a quarter of it. The node used up to about
 4 GB on mine once synced, but on 0.4.0 its first sync needed about 8 GB
-([why](reference.md#memory)), so a 16 GB PC is the minimum. 0.4.2 should need far less, but
-I have not synced from scratch on it. **Less than 10 GB? Stop:** on 0.4.0 the first sync
-would have been killed near the end. **No `adx`? Stop:** the node will crash.
+([why](reference.md#memory)), so a 16 GB PC is the minimum. 0.4.2 and later should need far
+less, but I have not synced from scratch on them. **Less than 10 GB? Stop:** on 0.4.0 the
+first sync would have been killed near the end. **No `adx`? Stop:** the node will crash.
 ([why](reference.md#adx-and-signal-4))
 
 ---
@@ -127,7 +127,7 @@ and check with `curl -s 127.0.0.1:8080/cryptarchia/info`.
 Now **[vps.md Steps 12 and 13](vps.md#step-12-wait-for-online)**: wait for `Online`, then
 mine. Skip the reboot test in Step 12. Instead, once it says `Online` for the first time and
 before you mine, stop it and start it again as in Step 5 below. On 0.4.0 that gave back
-the memory the first sync took ([why](reference.md#memory)); on 0.4.2 it checks that it
+the memory the first sync took ([why](reference.md#memory)); from 0.4.2 on it checks that it
 comes back. Then wait until
 `curl -s 127.0.0.1:8080/cryptarchia/info` says `Online` again before you mine: usually a
 minute or two, but mine once took another hour.
