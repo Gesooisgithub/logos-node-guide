@@ -6,9 +6,9 @@ official docs.
 
 You do not need to read this. Come here when something surprises you.
 
-Versions: `blockchain_module` 0.4.3 (node release 0.4.2), `logosctl` 0.4.0, checked on
-13 December 2026. Measurements dated before 30 November were taken on 0.3.2 or 0.3.4, those
-from 30 November to 7 December on 0.4.0, and later ones on 0.4.2 or 0.4.3.
+Versions: `blockchain_module` 0.4.4 (node release 0.4.4), `logosctl` 0.4.0, checked on
+17 December 2026. Measurements dated before 30 November were taken on 0.3.2 or 0.3.4, those
+from 30 November to 7 December on 0.4.0, and later ones on 0.4.2, 0.4.3 or 0.4.4.
 
 ---
 
@@ -67,8 +67,9 @@ A start goes through named phases, and the log prints each one:
 **Phase 3 is skipped after a short stop.** A node that was off for less than 20 minutes
 (`offline_grace_period.grace_period: 20m`) logs `chain is already not in bootstrapping
 state` and goes straight to `Online`: from under a minute to about one and a half minutes on
-my server, on 0.3.4, 0.4.0, 0.4.2 and 0.4.3 (the update to 0.4.2 on 7 December: `Following`
-30 seconds after the start; to 0.4.3 on 13 December: 34 seconds). After 45 minutes off,
+my server, on 0.3.4, 0.4.0, 0.4.2, 0.4.3 and 0.4.4 (the update to 0.4.2 on 7 December:
+`Following` 30 seconds after the start; to 0.4.3 on 13 December: 34 seconds; to 0.4.4 on
+17 December: 45 seconds). After 45 minutes off,
 mine went back into it; after two hours off, and after five days, it sat through the full
 hour again.
 
@@ -328,8 +329,19 @@ bounds them on restart and across forks too
 An earlier pull request with the same fixes for the 0.4 line,
 [#4327](https://github.com/logos-blockchain/logos-blockchain/pull/4327), said the same sync
 then stays under about 1.7 GB. I updated an already synced node, so I have not seen a first sync on 0.4.2; that is
-why vps.md still adds 8 GB of swap, as a margin. Still on 0.4.0? Update to 0.4.3 before
+why vps.md still adds 8 GB of swap, as a margin. Still on 0.4.0? Update to 0.4.4 before
 anything makes it sync from scratch.
+
+**0.4.2 and 0.4.3 also leak memory once synced, and 0.4.4 (17 December) has the fix**
+([#4428](https://github.com/logos-blockchain/logos-blockchain/pull/4428)). A clock in Blend,
+the part that mixes messages between nodes, kept a list that grew a little every time it was
+checked and was never emptied. How fast depends on how often that happens, and the pull
+request ties it to how many notes the node's keys hold: one of the team's testnet nodes,
+with about 15,000, reached about 27 GB in ten days, and the release notice speaks of nodes
+killed for lack of memory above 10 GB. Mine, with about 1,000 notes and the 3 GB cap, went
+from 1.4 GB (RAM plus swap) just after the update to 0.4.3 to about 1.85 GB 3.7 days later,
+most of it in the first two days. Still on 0.4.2 or 0.4.3? Update to 0.4.4; a restart gives
+the memory back in the meantime.
 
 My 0.4.0 resync on 1 December: memory grew by about 60 KB per block, steadily, from 0.2 GB
 at the start to about **7.9 GB** at block 124,630. My node is capped at 3 GB of RAM
@@ -445,6 +457,9 @@ Things to know:
   only official modules signed with that key; 0.4.2 was unsigned. There is no node release
   0.4.3. The official guide moved to it the same day. I updated on 13 December, 145 seconds
   offline.
+- **0.4.4** (17 December) is 0.4.2 plus one fix, for the Blend memory leak
+  ([above](#memory)): same chain, same database, same configuration. The official guide moved
+  to it the same day. I updated on 17 December, 233 seconds offline, 161 of them installing.
 - **`logosctl` 0.4.0** came out on 1 December, and the official guide moved to it the same
   evening. I moved on 7 December, in the same stop as the 0.4.2 update. For this guide it
   changes little: the commands, the file names and the session folder are the same, the
@@ -575,7 +590,7 @@ If your machine is wildly different from these, something is off.
 | | |
 |---|---|
 | `logosctl` download | 4 seconds, 106 MB (0.3.2); 114 MB (0.4.0) |
-| `package install blockchain_module` | 2 to 3 minutes, silent; updates took 77 seconds (0.3.4), 15 seconds (0.4.0), 28 seconds (0.4.2) and 87 seconds (0.4.3) |
+| `package install blockchain_module` | 2 to 3 minutes, silent; updates took 77 seconds (0.3.4), 15 seconds (0.4.0), 28 seconds (0.4.2), 87 seconds (0.4.3) and 161 seconds (0.4.4) |
 | First sync (October, 43,000 blocks, 0.3.2) | Download 11 minutes, `Online` after 71 minutes |
 | Resync from genesis (1 December, 124,630 blocks, 0.4.0) | Download 66 minutes, `Online` after 3 hours 37 minutes under a 3 GB memory cap |
 | Restart after that first `Online` | 1,000 blocks replayed in 24 seconds, API back in 65 seconds, memory from 8.2 GB to 1.1 GB |
@@ -584,10 +599,12 @@ If your machine is wildly different from these, something is off.
 | Restart after less than 20 minutes off | `Online` in 53 to 95 seconds, except the restart after the 0.4.0 resync's first `Online` (row above), which went through the hour again |
 | Update 0.4.0 to 0.4.2, with `logosctl` 0.3.2 to 0.4.0 (7 December) | 83 seconds from the stop to `Following`: 1,000 blocks replayed in 9 seconds, no hour of bootstrapping |
 | Update 0.4.2 to 0.4.3 (13 December) | 145 seconds from the stop to `Following`, 87 of them installing: 1,000 blocks replayed in 5 seconds, no hour of bootstrapping |
+| Update 0.4.3 to 0.4.4 (17 December) | 233 seconds from the stop to `Following`, 161 of them installing: 1,000 blocks replayed in 7 seconds, no hour of bootstrapping |
 | Reboot of the server to `Online` | About 50 seconds from the reboot command (0.4.0, 1 December); 89 seconds on 0.3.4 |
 | Peers | 140 within a minute behind a home router with nothing forwarded; 150 to 200 on a server in November, 110 to 150 in December |
 | Memory once synced (0.3.x) | 3.7 to 4 GB with no limit; 1.1 GB plus 0.5 GB swap when held at 2.8 GB |
 | Memory once synced (0.4.0) | 1.1 to 1.3 GB in the first hour after the restart (1 December); 1.3 GB plus 0.4 GB swap six days later; under a 3 GB cap |
+| Memory once synced (0.4.3) | 1.4 GB just after the update, about 1.85 GB (RAM plus swap) 3.7 days later, under a 3 GB cap; the Blend leak fixed in 0.4.4 |
 | CPU, not mining | 0.3 to 0.45 of one core on average; up to about 1.5 cores for hours after some of its own proposals (cause unknown) |
 | CPU, mining with the default one thread | 1.5 to 1.8 cores |
 | Mining | One claim every minute or so, 1.87 million each; 2 billion in about 16 hours (0.3.4; from 7 December each claim pays about 19.2 million) |
@@ -619,7 +636,7 @@ something I added or changed, with the reason.
 | 7 | Explicit key backup step before mining | The command line guides say to keep the files private, not to back them up. Only the Basecamp guide has a backup step. |
 | 8 | Provide the start script and run under systemd from the start | The docs describe the script but do not provide one. Without it, the module is not started again after a restart. |
 | 9 | Check the state with the HTTP API, not repeated `logosctl call` | Calls made while the node is busy time out, and on my first install a few in a row crashed the daemon. |
-| 10 | Update with the node stopped | That is how I updated, including to 0.4.0, 0.4.2 and 0.4.3; the docs update with the daemon running. |
+| 10 | Update with the node stopped | That is how I updated, including to 0.4.0, 0.4.2, 0.4.3 and 0.4.4; the docs update with the daemon running. |
 | 11 | Say that an epoch is about 3.5 days, so new stake counts after up to a week | The release notes say about 3.5 hours, the glossary 7.5 days. A node that proposes nothing for days looks broken when it is not. |
 | 12 | Warn about the disk writes | About 1.4 TB a day up to 0.3.x, mentioned on no official page, enough to wear out a home SSD. 0.4.0 writes far less. |
 | 13 | Explain the orphaned proposals and the hours of lag | Both happen to a healthy node on 0.3.4 and look like your fault. |
